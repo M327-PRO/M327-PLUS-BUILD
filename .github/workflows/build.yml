@@ -31,19 +31,21 @@ jobs:
           gradle-version: '8.13'
 
       - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
 
       - name: Instalar componentes Android
+        shell: bash
         run: |
           set -euo pipefail
 
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" \
+            -type f -name sdkmanager | head -n 1)
 
-          if [ ! -x "$SDKMANAGER" ]; then
-            SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1)
-          fi
-
-          if [ -z "$SDKMANAGER" ] || [ ! -x "$SDKMANAGER" ]; then
+          if [ -z "$SDKMANAGER" ]; then
             echo "ERROR: No se encontró sdkmanager."
             exit 1
           fi
@@ -79,34 +81,35 @@ jobs:
           unzip -t "$PROJECT_ZIP"
 
           mkdir -p "$RUNNER_TEMP/m327-project"
+          unzip -q "$PROJECT_ZIP" -d "$RUNNER_TEMP/m327-project"
 
-          unzip -q "$PROJECT_ZIP" \
-            -d "$RUNNER_TEMP/m327-project"
+          PROJECT_ROOT=$(find "$RUNNER_TEMP/m327-project" \
+            -type f \( -name settings.gradle.kts -o -name settings.gradle \) \
+            -printf '%h\n' | head -n 1)
 
-          if [ ! -f "$RUNNER_TEMP/m327-project/settings.gradle.kts" ]; then
-            echo "ERROR: No se encontró settings.gradle.kts."
+          if [ -z "$PROJECT_ROOT" ]; then
+            echo "ERROR: No se encontró settings.gradle."
             exit 1
           fi
 
-          if [ ! -f "$RUNNER_TEMP/m327-project/app/build.gradle.kts" ]; then
+          if [ ! -f "$PROJECT_ROOT/app/build.gradle.kts" ]; then
             echo "ERROR: No se encontró app/build.gradle.kts."
             exit 1
           fi
 
-          echo "PROJECT_DIR=$RUNNER_TEMP/m327-project" >> "$GITHUB_ENV"
+          echo "PROJECT_DIR=$PROJECT_ROOT" >> "$GITHUB_ENV"
 
-      - name: Verificar Gradle y Java
+      - name: Verificar entorno
         run: |
           java -version
           gradle --version
+          echo "Android SDK: $ANDROID_HOME"
 
       - name: Compilar APK Debug
         shell: bash
         run: |
           set -euo pipefail
-
           cd "$PROJECT_DIR"
-
           gradle --no-daemon --stacktrace assembleDebug
 
       - name: Verificar APK
@@ -122,7 +125,6 @@ jobs:
             exit 1
           fi
 
-          echo "APK generado:"
           ls -lh "$APK"
 
       - name: Publicar APK descargable
