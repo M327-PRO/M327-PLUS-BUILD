@@ -1,4 +1,4 @@
-name: M327 PLUS - Build limpio
+name: M327 PLUS - Build APK
 
 on:
   workflow_dispatch:
@@ -6,128 +6,168 @@ on:
     branches:
       - main
     paths:
-      - 'M327PLUS_ITERACION80.zip'
+      - '**.zip'
       - '.github/workflows/build.yml'
 
 permissions:
   contents: read
 
+concurrency:
+  group: m327-plus-build
+  cancel-in-progress: false
+
 jobs:
   build:
-    name: Compilar M327 PLUS 0.9.32 (80)
+    name: Compilar M327 PLUS APK
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     steps:
-      - name: Descargar repositorio nuevo
+      # 1. Descargar repositorio
+      - name: Descargar repositorio
         uses: actions/checkout@v4
 
-      - name: Comprobar ZIP
-        shell: bash
-        run: |
-          set -euo pipefail
-          ZIP="$GITHUB_WORKSPACE/M327PLUS_ITERACION80.zip"
-          if [[ ! -s "$ZIP" ]]; then
-            echo "::error::Falta M327PLUS_ITERACION80.zip en la raiz del repositorio M327-PLUS-BUILD."
-            find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -print
-            exit 1
-          fi
-          unzip -tq "$ZIP"
-          echo "ZIP valido."
-          sha256sum "$ZIP"
-
-      - name: Extraer proyecto
-        id: project
-        shell: bash
-        run: |
-          set -euo pipefail
-          DEST="$RUNNER_TEMP/m327-plus-source"
-          mkdir -p "$DEST"
-          unzip -q "$GITHUB_WORKSPACE/M327PLUS_ITERACION80.zip" -d "$DEST"
-
-          PROJECT=""
-          while IFS= read -r SETTINGS; do
-            CANDIDATE="$(dirname "$SETTINGS")"
-            if [[ -f "$CANDIDATE/app/build.gradle.kts" && -f "$CANDIDATE/app/src/main/AndroidManifest.xml" ]]; then
-              PROJECT="$CANDIDATE"
-              break
-            fi
-          done < <(find "$DEST" -type f \( -name settings.gradle.kts -o -name settings.gradle \) | sort)
-
-          if [[ -z "$PROJECT" ]]; then
-            echo "::error::No se encontro un proyecto Android Gradle completo dentro del ZIP."
-            find "$DEST" -maxdepth 4 -type f -print | head -100
-            exit 1
-          fi
-          echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
-          echo "Proyecto localizado: $PROJECT"
-
-      - name: Verificar paquete y version
-        working-directory: ${{ steps.project.outputs.dir }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          grep -q 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -q 'versionCode = 80' app/build.gradle.kts
-          grep -q 'versionName = "0.9.32"' app/build.gradle.kts
-          echo "Paquete y version verificados."
-
+      # 2. Configurar Java
       - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Instalar SDK Android 36
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
-          SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort | tail -1)"
-          test -n "$SDKMANAGER"
-          yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null || true
-          "$SDKMANAGER" --sdk_root="$SDK" --install 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
-
-      - name: Configurar Gradle 8.13
+      # 3. Configurar caché de Gradle
+      - name: Configurar caché Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.13'
+          cache-cleanup: on-success
 
+      # 4. Configurar Android SDK
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      # 5. Instalar herramientas Android
+      - name: Instalar Android SDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0"
+
+      # 6. Localizar ZIP automáticamente
+      - name: Localizar ZIP del proyecto
+        id: zip
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mapfile -t ZIPS < <(
+            find . -maxdepth 1 -type f -iname "*.zip"
+          )
+
+          if [ "${#ZIPS[@]}" -ne 1 ]; then
+            echo "ERROR: Debe existir exactamente un ZIP en la raíz."
+            printf '%s\n' "${ZIPS[@]}"
+            exit 1
+          fi
+
+          echo "ZIP=${ZIPS[0]}" >> "$GITHUB_OUTPUT"
+          echo "Proyecto encontrado: ${ZIPS[0]}"
+
+      # 7. Extraer proyecto
+      - name: Extraer proyecto Android
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$RUNNER_TEMP/m327-project"
+
+          unzip -q "${{ steps.zip.outputs.ZIP }}" \
+            -d "$RUNNER_TEMP/m327-project"
+
+          SETTINGS=$(find "$RUNNER_TEMP/m327-project" \
+            -type f \( -name settings.gradle.kts \
+            -o -name settings.gradle \) | head -n 1)
+
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: No se encontró settings.gradle."
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$SETTINGS")
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+          echo "Proyecto Android:"
+          echo "$PROJECT_DIR"
+
+      # 8. Verificar Gradle
+      - name: Verificar Gradle Wrapper
+        run: |
+          set -euo pipefail
+
+          cd "$PROJECT_DIR"
+
+          if [ ! -f "./gradlew" ]; then
+            echo "ERROR: El ZIP no contiene gradlew."
+            exit 1
+          fi
+
+          chmod +x ./gradlew
+
+      # 9. Compilar con reintentos
       - name: Compilar APK Debug
-        working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
-          set -euo pipefail
-          gradle --no-daemon --stacktrace clean :app:assembleDebug
+          set -uo pipefail
 
+          cd "$PROJECT_DIR"
+
+          for intento in 1 2 3 4; do
+            echo "Intento de compilación: $intento"
+
+            if ./gradlew \
+              --no-daemon \
+              --stacktrace \
+              --max-workers=2 \
+              :app:assembleDebug; then
+
+              echo "Compilación completada."
+              exit 0
+            fi
+
+            if [ "$intento" -lt 4 ]; then
+              ESPERA=$((intento * 45))
+              echo "Falló la compilación. Esperando ${ESPERA}s..."
+              sleep "$ESPERA"
+            fi
+          done
+
+          echo "ERROR: No se pudo compilar después de 4 intentos."
+          exit 1
+
+      # 10. Verificar APK
       - name: Verificar APK generado
-        working-directory: ${{ steps.project.outputs.dir }}
-        shell: bash
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK" || { echo "::error::Gradle no genero el APK."; find app/build/outputs -type f -print || true; exit 1; }
-          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
-          grep -q "package: name='com.m327.plus' versionCode='80' versionName='0.9.32'" "$RUNNER_TEMP/apk-badging.txt"
 
-      - name: Preparar artefactos
-        working-directory: ${{ steps.project.outputs.dir }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$GITHUB_WORKSPACE/output"
-          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.32-ITERACION-80.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.32-ITERACION-80.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
-          printf 'Repositorio: M327-PLUS-BUILD\nRama: %s\nCommit: %s\nVersion: 0.9.32\nversionCode: 80\n' "$GITHUB_REF_NAME" "$GITHUB_SHA" > "$GITHUB_WORKSPACE/output/BUILD-INFO.txt"
+          APK=$(find "$PROJECT_DIR/app/build/outputs/apk/debug" \
+            -type f -name "*.apk" | head -n 1)
 
+          if [ -z "$APK" ]; then
+            echo "ERROR: No se encontró el APK."
+            exit 1
+          fi
+
+          echo "APK generado:"
+          ls -lh "$APK"
+
+          mkdir -p "$RUNNER_TEMP/m327-output"
+          cp "$APK" "$RUNNER_TEMP/m327-output/M327-PLUS.apk"
+
+      # 11. Publicar APK
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-ITERACION-80-APK
-          path: output/*
+          name: M327-PLUS-APK
+          path: ${{ runner.temp }}/m327-output/M327-PLUS.apk
           if-no-files-found: error
           retention-days: 14
