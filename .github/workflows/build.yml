@@ -1,23 +1,24 @@
-name: M327 PLUS 0.9.30 - Iteración 78 API MANAGER
+name: M327 PLUS 0.9.31 - Iteración 79 SPORTS + API MANAGER
 
-"on":
+on:
   workflow_dispatch:
   push:
     paths:
-      - 'M327-PLUS-0.9.30-ITERACION-78-API-MANAGER.zip'
+      - 'M327-PLUS-0.9.31-ITERACION-79-SPORTS-API-MANAGER.zip'
       - '.github/workflows/build.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: m327-plus-iter78-${{ github.ref }}
+  group: m327-plus-iter79-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,36 +28,37 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="$GITHUB_WORKSPACE/M327-PLUS-0.9.30-ITERACION-78-API-MANAGER.zip"
-          test -s "$ZIP" || { echo '::error::Falta el ZIP exacto de Iteración 78'; exit 1; }
+          ZIP="$GITHUB_WORKSPACE/M327-PLUS-0.9.31-ITERACION-79-SPORTS-API-MANAGER.zip"
+          test -s "$ZIP"
           unzip -t "$ZIP"
-          DEST="$RUNNER_TEMP/m327-plus-iter78"
+          DEST="$RUNNER_TEMP/m327-plus-iter79"
           mkdir -p "$DEST"
           unzip -q "$ZIP" -d "$DEST"
           PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
-          test -n "$PROJECT" || { echo '::error::No se encontró settings.gradle.kts dentro del ZIP'; exit 1; }
-          test -s "$PROJECT/app/build.gradle.kts" || { echo '::error::Falta app/build.gradle.kts'; exit 1; }
+          test -n "$PROJECT"
           echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
-          echo "Proyecto seleccionado: $PROJECT"
 
-      - name: Verificar versión, identidad y archivos de Iteración 78
+      - name: Verificar versión, identidad y conexión API real
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -Fq 'versionCode = 78' app/build.gradle.kts
-          grep -Fq 'versionName = "0.9.30"' app/build.gradle.kts
+          grep -q 'applicationId = "com.m327.plus"' app/build.gradle.kts
+          grep -q 'versionCode = 79' app/build.gradle.kts
+          grep -q 'versionName = "0.9.31"' app/build.gradle.kts
           test -s app/src/main/java/com/m327/plus/ApiManagerPage.kt
-          test -s app/src/main/java/com/m327/plus/SportsDashboard.kt
           test -s app/src/main/java/com/m327/plus/sports/ApiSportsFootballProvider.kt
-          grep -Fq 'ApiSportsFootballProvider(context)' app/src/main/java/com/m327/plus/SportsDashboard.kt
-          grep -Fq 'fixtures?live=all' app/src/main/java/com/m327/plus/sports/ApiSportsFootballProvider.kt
-          grep -Fq 'fixtures?next=10' app/src/main/java/com/m327/plus/sports/ApiSportsFootballProvider.kt
-          grep -Fq 'AndroidKeyStore' app/src/main/java/com/m327/plus/ApiManagerPage.kt
-          grep -Fq 'AGREGAR API / PROVEEDOR' app/src/main/java/com/m327/plus/ApiManagerPage.kt
-          grep -Fq 'listOf("SPORTS", "AI", "MEDIA", "EXTRA")' app/src/main/java/com/m327/plus/ApiManagerPage.kt
-          echo 'Validaciones de Iteración 78 completadas.'
+          grep -q 'ApiSportsFootballProvider(context)' app/src/main/java/com/m327/plus/SportsDashboard.kt
+          grep -q 'fixtures?live=all' app/src/main/java/com/m327/plus/sports/ApiSportsFootballProvider.kt
+          grep -q 'fixtures?next=10' app/src/main/java/com/m327/plus/sports/ApiSportsFootballProvider.kt
+          grep -q 'fixtures?last=10' app/src/main/java/com/m327/plus/sports/ApiSportsFootballProvider.kt
+          grep -q 'apiFixturesRecent' app/src/main/java/com/m327/plus/SportsDashboard.kt
+          grep -q 'RESULTADOS' app/src/main/java/com/m327/plus/SportsDashboard.kt
+          grep -q 'BoxWithConstraints' app/src/main/java/com/m327/plus/ApiManagerPage.kt
+          grep -q 'AndroidKeyStore' app/src/main/java/com/m327/plus/ApiManagerPage.kt
+          grep -q 'AGREGAR API / PROVEEDOR' app/src/main/java/com/m327/plus/ApiManagerPage.kt
+          grep -q 'listOf("SPORTS", "AI", "MEDIA", "EXTRA")' app/src/main/java/com/m327/plus/ApiManagerPage.kt
+          echo 'Validaciones de Iteración 79 completadas.'
 
       - name: Configurar Java 17
         uses: actions/setup-java@v4
@@ -73,7 +75,7 @@ jobs:
           set -euo pipefail
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort | tail -1)"
-          test -n "$SDKMANAGER" || { echo '::error::No se encontró sdkmanager'; exit 1; }
+          test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null || true
           "$SDKMANAGER" --sdk_root="$SDK" --install 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
@@ -84,38 +86,27 @@ jobs:
         with:
           gradle-version: '8.13'
 
-      - name: Compilar APK Debug limpio desde el ZIP seleccionado
+      - name: Compilar APK Debug limpio
         working-directory: ${{ steps.project.outputs.dir }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          gradle --no-daemon --max-workers=2 --stacktrace clean :app:assembleDebug
+        run: gradle --no-daemon --max-workers=2 --stacktrace clean :app:assembleDebug
 
-      - name: Verificar APK e identidad exacta
+      - name: Verificar APK e identidad
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
           set -euo pipefail
           APK='app/build/outputs/apk/debug/app-debug.apk'
-          test -s "$APK" || { echo '::error::No se generó el APK esperado'; find app/build/outputs -type f || true; exit 1; }
+          test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          test -n "$AAPT" || { echo '::error::No se encontró aapt'; exit 1; }
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.m327.plus' versionCode='78' versionName='0.9.30'" "$RUNNER_TEMP/badging.txt" || { echo '::error::El APK no coincide con applicationId/versionCode/versionName esperados'; exit 1; }
+          grep -q "package: name='com.m327.plus' versionCode='79' versionName='0.9.31'" "$RUNNER_TEMP/badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.30-ITERACION-78-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.30-ITERACION-78-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
-          {
-            echo 'ZIP compilado: M327-PLUS-0.9.30-ITERACION-78-API-MANAGER.zip'
-            echo "Commit: $GITHUB_SHA"
-            echo "Proyecto extraído: ${{ steps.project.outputs.dir }}"
-            echo 'Identidad verificada: com.m327.plus / versionCode 78 / versionName 0.9.30'
-          } > "$GITHUB_WORKSPACE/output/BUILD-INFO.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.31-ITERACION-79-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.31-ITERACION-79-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
 
-      - name: Publicar APK y comprobantes
+      - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.30-ITERACION-78-API-MANAGER
+          name: M327-PLUS-0.9.31-ITERACION-79-SPORTS-API-MANAGER
           path: output/*
           if-no-files-found: error
-          retention-days: 14
