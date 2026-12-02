@@ -82,11 +82,12 @@ jobs:
           echo "OK: fuente identificada como M327 PLUS 0.9.12 / versionCode 56 / Iteracion 62."
 
       - name: Configurar Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
+          # No activar cache: gradle aqui: el proyecto Gradle vive dentro del ZIP
+          # y aun no esta en el workspace cuando setup-java configura la cache.
 
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v4
