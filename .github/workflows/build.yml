@@ -26,11 +26,29 @@ jobs:
           java-version: '17'
 
       - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
+          echo "/usr/local/lib/android/sdk/platform-tools" >> "$GITHUB_PATH"
+          echo "/usr/local/lib/android/sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
 
       - name: Instalar componentes Android
+        shell: bash
         run: |
-          sdkmanager --install \
+          set -euo pipefail
+
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "ERROR: No se encontró sdkmanager."
+            find "$ANDROID_HOME" -name sdkmanager
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --licenses || true
+
+          "$SDKMANAGER" \
             "platform-tools" \
             "platforms;android-36" \
             "build-tools;36.0.0"
@@ -52,6 +70,12 @@ jobs:
 
           echo "ZIP encontrado: ${ZIPS[0]}"
           echo "PROJECT_ZIP=${ZIPS[0]}" >> "$GITHUB_ENV"
+
+      - name: Validar ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -t "$PROJECT_ZIP"
 
       - name: Extraer proyecto Android
         shell: bash
@@ -75,17 +99,17 @@ jobs:
           echo "Proyecto localizado: $PROJECT_ROOT"
 
       - name: Preparar Gradle
-        working-directory: ${{ runner.temp }}/m327-project
+        shell: bash
         run: |
-          chmod +x "$(find . -type f -name gradlew | head -n 1)"
+          set -euo pipefail
+          chmod +x "$PROJECT_DIR/gradlew"
+          java -version
 
       - name: Compilar APK Debug
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-
-          chmod +x ./gradlew
 
           for intento in 1 2 3; do
             echo "Intento de compilación: $intento"
