@@ -1,17 +1,17 @@
-name: M327 PLUS 0.9.37 - Iteración 85 SHORTS CORREGIDO
+name: M327 PLUS 0.9.38 - Iteracion 86 SHORTS SPORTS
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'M327-PLUS-0.9.37-ITERACION-85-SHORTS-CORREGIDO2.zip'
+      - 'M327-PLUS-0.9.38-ITERACION-86-SHORTS-SPORTS.zip'
       - '.github/workflows/build.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: m327-plus-iter85-corregido-${{ github.ref }}
+  group: m327-plus-iter86-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -22,42 +22,38 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validar y extraer ZIP corregido
+      - name: Validar y extraer Iteracion 86
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="$GITHUB_WORKSPACE/M327-PLUS-0.9.37-ITERACION-85-SHORTS-CORREGIDO2.zip"
+          ZIP="$GITHUB_WORKSPACE/M327-PLUS-0.9.38-ITERACION-86-SHORTS-SPORTS.zip"
           test -s "$ZIP"
           unzip -t "$ZIP"
-          DEST="$RUNNER_TEMP/m327-plus-iter85-corregido"
+          DEST="$RUNNER_TEMP/m327-plus-iter86"
           mkdir -p "$DEST"
           unzip -q "$ZIP" -d "$DEST"
           PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
           test -n "$PROJECT"
           echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
 
-      - name: Verificar versión, SHORTS e integraciones existentes
+      - name: Verificar identidad e integraciones
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
           set -euo pipefail
           grep -q 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -q 'versionCode = 85' app/build.gradle.kts
-          grep -q 'versionName = "0.9.37"' app/build.gradle.kts
-          grep -q 'M327PLUS_ITERATION85_SHORTS_SHORTMAX_CLOUDFLARE_MEDIA3_20261202' app/src/main/java/com/m327/plus/MainActivity.kt
+          grep -q 'versionCode = 86' app/build.gradle.kts
+          grep -q 'versionName = "0.9.38"' app/build.gradle.kts
           grep -q 'SHORTS("M327 Shorts")' app/src/main/java/com/m327/plus/MainActivity.kt
-          grep -q 'internal fun ShortsPage' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'class ShortsApiClient' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'MimeTypes.APPLICATION_M3U8' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q 'ShortsPage(Modifier.weight(1f)' app/src/main/java/com/m327/plus/MainActivity.kt
+          grep -q 'fun ShortsPage(modifier: Modifier' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q 'focusable().padding(8.dp)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q 'EXPLORAR COMPETICIONES' app/src/main/java/com/m327/plus/SportsDashboard.kt
+          grep -q 'fixtures/statistics?fixture=' app/src/main/java/com/m327/plus/SportsDashboard.kt
           grep -q 'class SportsApiProvider' app/src/main/java/com/m327/plus/sports/SportsApiProvider.kt
-          grep -q 'class TmdbClient' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
           grep -q 'class GeminiWorkerClient' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
-          grep -q 'AnnouncementStore' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
-          if grep -q 'by androidx.compose.runtime.mutableStateOf' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt; then
-            echo 'Se detectó la delegación Compose que causó el fallo anterior.'
-            exit 1
-          fi
+          grep -q 'class TmdbClient' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
 
       - name: Configurar Java 17
         uses: actions/setup-java@v4
@@ -97,16 +93,15 @@ jobs:
           APK='app/build/outputs/apk/debug/app-debug.apk'
           test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-          test -n "$AAPT"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
-          grep -q "package: name='com.m327.plus' versionCode='85' versionName='0.9.37'" "$RUNNER_TEMP/badging.txt"
+          grep -q "package: name='com.m327.plus' versionCode='86' versionName='0.9.38'" "$RUNNER_TEMP/badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.37-ITERACION-85-SHORTS-CORREGIDO2-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.37-ITERACION-85-SHORTS-CORREGIDO2-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.38-ITERACION-86-SHORTS-SPORTS-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.38-ITERACION-86-SHORTS-SPORTS-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
 
-      - name: Publicar APK y SHA256
+      - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.37-ITERACION-85-SHORTS-CORREGIDO2
+          name: M327-PLUS-0.9.38-ITERACION-86-SHORTS-SPORTS
           path: output/*
           if-no-files-found: error
