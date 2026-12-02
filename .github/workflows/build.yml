@@ -1,20 +1,13 @@
 name: M327 PLUS - Build APK
 
-on:
+'on':
 workflow_dispatch:
 push:
 branches:
 - main
-paths:
-- '**.zip'
-- '.github/workflows/build.yml'
 
 permissions:
 contents: read
-
-concurrency:
-group: m327-plus-build
-cancel-in-progress: false
 
 jobs:
 build:
@@ -32,43 +25,35 @@ steps:
       distribution: temurin
       java-version: '17'
 
-  - name: Configurar caché Gradle
+  - name: Configurar Gradle
     uses: gradle/actions/setup-gradle@v4
 
   - name: Configurar Android SDK
     uses: android-actions/setup-android@v4
-    with:
-      packages: 'platform-tools'
 
   - name: Instalar componentes Android
-    shell: bash
     run: |
-      set -euo pipefail
-
       sdkmanager --install \
+        "platform-tools" \
         "platforms;android-36" \
         "build-tools;36.0.0"
 
-  - name: Localizar ZIP del proyecto
+  - name: Localizar ZIP
     id: zip
     shell: bash
     run: |
       set -euo pipefail
 
-      mapfile -t ZIPS < <(
-        find . -maxdepth 1 -type f -iname "*.zip"
-      )
+      mapfile -t ZIPS < <(find . -maxdepth 1 -type f -iname "*.zip")
 
       if [ "${#ZIPS[@]}" -ne 1 ]; then
         echo "ERROR: Debe existir exactamente un ZIP en la raíz."
-        find . -maxdepth 1 -type f -iname "*.zip"
         exit 1
       fi
 
       echo "ZIP=${ZIPS[0]}" >> "$GITHUB_OUTPUT"
-      echo "Proyecto encontrado: ${ZIPS[0]}"
 
-  - name: Extraer proyecto Android
+  - name: Extraer proyecto
     shell: bash
     run: |
       set -euo pipefail
@@ -83,60 +68,43 @@ steps:
         -o -name settings.gradle | head -n 1)
 
       if [ -z "$SETTINGS" ]; then
-        echo "ERROR: No se encontró settings.gradle."
+        echo "No se encontró settings.gradle."
         exit 1
       fi
 
-      PROJECT_DIR=$(dirname "$SETTINGS")
-      echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
 
-      echo "Proyecto: $PROJECT_DIR"
-
-  - name: Verificar Gradle Wrapper
-    shell: bash
+  - name: Verificar proyecto
     run: |
-      set -euo pipefail
-
       cd "$PROJECT_DIR"
+      test -f gradlew
+      chmod +x gradlew
 
-      if [ ! -f "./gradlew" ]; then
-        echo "ERROR: El ZIP no contiene gradlew."
-        exit 1
-      fi
-
-      chmod +x ./gradlew
-
-  - name: Compilar APK Debug
+  - name: Compilar APK
     shell: bash
     run: |
       set -uo pipefail
-
       cd "$PROJECT_DIR"
 
       for intento in 1 2 3 4; do
-        echo "Compilación: intento $intento de 4"
+        echo "Intento $intento de 4"
 
-        if ./gradlew \
-          --no-daemon \
+        if ./gradlew --no-daemon \
           --stacktrace \
           --max-workers=2 \
           :app:assembleDebug; then
-
-          echo "Compilación completada."
           exit 0
         fi
 
         if [ "$intento" -lt 4 ]; then
-          ESPERA=$((intento * 45))
-          echo "Esperando ${ESPERA} segundos..."
-          sleep "$ESPERA"
+          sleep $((intento * 45))
         fi
       done
 
-      echo "ERROR: Fallaron los cuatro intentos."
+      echo "Fallaron todos los intentos."
       exit 1
 
-  - name: Verificar APK generado
+  - name: Verificar APK
     shell: bash
     run: |
       set -euo pipefail
@@ -144,17 +112,10 @@ steps:
       APK=$(find "$PROJECT_DIR/app/build/outputs/apk/debug" \
         -type f -name "*.apk" | head -n 1)
 
-      if [ -z "$APK" ]; then
-        echo "ERROR: No se encontró el APK."
-        exit 1
-      fi
+      test -n "$APK"
 
       mkdir -p "$RUNNER_TEMP/m327-output"
-
       cp "$APK" "$RUNNER_TEMP/m327-output/M327-PLUS.apk"
-
-      echo "APK generado correctamente:"
-      ls -lh "$RUNNER_TEMP/m327-output/M327-PLUS.apk"
 
   - name: Publicar APK
     uses: actions/upload-artifact@v4
