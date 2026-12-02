@@ -1,4 +1,4 @@
-name: M327 PLUS 0.9.36 - Iteración 84 Integraciones
+name: M327 PLUS 0.9.36 - Iteración 84 Integraciones FIX
 
 on:
   workflow_dispatch:
@@ -30,19 +30,22 @@ jobs:
           set -euo pipefail
 
           ZIP="$GITHUB_WORKSPACE/M327-PLUS-0.9.36-ITERACION-84-INTEGRACIONES.zip"
+
           test -s "$ZIP"
           unzip -t "$ZIP"
 
           DEST="$RUNNER_TEMP/m327-plus-iter84"
           mkdir -p "$DEST"
+
           unzip -q "$ZIP" -d "$DEST"
 
           PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
+
           test -n "$PROJECT"
 
           echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
 
-      - name: Verificar versión e integraciones
+      - name: Verificar versión y correcciones
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
@@ -52,16 +55,23 @@ jobs:
           grep -q 'versionCode = 84' app/build.gradle.kts
           grep -q 'versionName = "0.9.36"' app/build.gradle.kts
 
+          FILE="app/src/main/java/com/m327/plus/MediaAiIntegrations.kt"
+
+          grep -q 'import androidx.compose.runtime.getValue' "$FILE"
+          grep -q 'import androidx.compose.runtime.setValue' "$FILE"
+
           grep -q 'class SportsApiProvider' app/src/main/java/com/m327/plus/sports/SportsApiProvider.kt
           grep -q 'allowedWindow' app/src/main/java/com/m327/plus/sports/ApiSportsFootballProvider.kt
           grep -q 'allowedWindow' app/src/main/java/com/m327/plus/sports/SportsApiProvider.kt
           grep -q 'Authorization' app/src/main/java/com/m327/plus/sports/SportsApiProvider.kt
+
           grep -q 'SportsAPI' app/src/main/java/com/m327/plus/ApiManagerPage.kt
           grep -q 'selectedSportsProvider' app/src/main/java/com/m327/plus/SportsDashboard.kt
 
-          grep -q 'class TmdbClient' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
-          grep -q 'class GeminiWorkerClient' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
-          grep -q 'AnnouncementStore' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
+          grep -q 'class TmdbClient' "$FILE"
+          grep -q 'class GeminiWorkerClient' "$FILE"
+          grep -q 'AnnouncementStore' "$FILE"
+
           grep -q 'standings' app/src/main/java/com/m327/plus/SportsDashboard.kt
 
       - name: Configurar Java 17
@@ -79,6 +89,7 @@ jobs:
           set -euo pipefail
 
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+
           SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort | tail -1)"
 
           test -n "$SDKMANAGER"
@@ -100,7 +111,8 @@ jobs:
 
       - name: Compilar APK Debug limpio
         working-directory: ${{ steps.project.outputs.dir }}
-        run: gradle --no-daemon --max-workers=2 --stacktrace clean :app:assembleDebug
+        run: |
+          gradle --no-daemon --max-workers=2 --stacktrace clean :app:assembleDebug
 
       - name: Verificar APK e identidad
         working-directory: ${{ steps.project.outputs.dir }}
@@ -109,9 +121,11 @@ jobs:
           set -euo pipefail
 
           APK='app/build/outputs/apk/debug/app-debug.apk'
+
           test -s "$APK"
 
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+
           test -n "$AAPT"
 
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
@@ -131,3 +145,4 @@ jobs:
           name: M327-PLUS-0.9.36-ITERACION-84-INTEGRACIONES
           path: output/*
           if-no-files-found: error
+          
