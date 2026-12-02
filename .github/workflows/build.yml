@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'M327-PLUS-0.9.37-ITERACION-85-SHORTS-CORREGIDO.zip'
+      - 'M327-PLUS-0.9.37-ITERACION-85-SHORTS-CORREGIDO2.zip'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -27,7 +27,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="$GITHUB_WORKSPACE/M327-PLUS-0.9.37-ITERACION-85-SHORTS-CORREGIDO.zip"
+          ZIP="$GITHUB_WORKSPACE/M327-PLUS-0.9.37-ITERACION-85-SHORTS-CORREGIDO2.zip"
           test -s "$ZIP"
           unzip -t "$ZIP"
           DEST="$RUNNER_TEMP/m327-plus-iter85-corregido"
@@ -54,6 +54,10 @@ jobs:
           grep -q 'class TmdbClient' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
           grep -q 'class GeminiWorkerClient' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
           grep -q 'AnnouncementStore' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
+          if grep -q 'by androidx.compose.runtime.mutableStateOf' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt; then
+            echo 'Se detectó la delegación Compose que causó el fallo anterior.'
+            exit 1
+          fi
 
       - name: Configurar Java 17
         uses: actions/setup-java@v4
@@ -97,12 +101,12 @@ jobs:
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
           grep -q "package: name='com.m327.plus' versionCode='85' versionName='0.9.37'" "$RUNNER_TEMP/badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.37-ITERACION-85-SHORTS-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.37-ITERACION-85-SHORTS-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.37-ITERACION-85-SHORTS-CORREGIDO2-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.37-ITERACION-85-SHORTS-CORREGIDO2-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
 
       - name: Publicar APK y SHA256
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.37-ITERACION-85-SHORTS-CORREGIDO
+          name: M327-PLUS-0.9.37-ITERACION-85-SHORTS-CORREGIDO2
           path: output/*
           if-no-files-found: error
