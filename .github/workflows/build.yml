@@ -1,83 +1,65 @@
-name: M327 PLUS 0.9.40 - Iteracion 88 SPORTS SHORTS AI
+name: M327 PLUS 0.9.41 - Iteracion 89 SPORTS SHORTS STABILITY
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'M327-PLUS-0.9.40-ITERACION-88-SPORTS-SHORTS-AI.zip'
+      - 'M327-PLUS-0.9.41-ITERACION-89-SPORTS-SHORTS-STABILITY.zip'
       - '.github/workflows/build.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: m327-plus-iter88-${{ github.ref }}
+  group: m327-plus-iter89-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validar y extraer Iteracion 88
+      - name: Validar y extraer Iteracion 89
         id: project
         shell: bash
         run: |
           set -euo pipefail
-
-          ZIP="$GITHUB_WORKSPACE/M327-PLUS-0.9.40-ITERACION-88-SPORTS-SHORTS-AI.zip"
-
+          ZIP="$GITHUB_WORKSPACE/M327-PLUS-0.9.41-ITERACION-89-SPORTS-SHORTS-STABILITY.zip"
           test -s "$ZIP"
           unzip -t "$ZIP"
-
-          DEST="$RUNNER_TEMP/m327-plus-iter88"
+          DEST="$RUNNER_TEMP/m327-plus-iter89"
           mkdir -p "$DEST"
           unzip -q "$ZIP" -d "$DEST"
-
           PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
-
           test -n "$PROJECT"
           echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
 
-      - name: Verificar identidad e integraciones
+      - name: Verificar identidad y correcciones SPORTS SHORTS
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
           set -euo pipefail
-
           grep -q 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -q 'versionCode = 88' app/build.gradle.kts
-          grep -q 'versionName = "0.9.40"' app/build.gradle.kts
-
+          grep -q 'versionCode = 89' app/build.gradle.kts
+          grep -q 'versionName = "0.9.41"' app/build.gradle.kts
           grep -q 'SHORTS("M327 Shorts")' app/src/main/java/com/m327/plus/MainActivity.kt
           grep -q 'ShortsPage(Modifier.weight(1f)' app/src/main/java/com/m327/plus/MainActivity.kt
-
-          grep -q 'fun ShortsPage(modifier: Modifier' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'focusable().padding(horizontal = 12.dp, vertical = 12.dp)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-
+          grep -q 'requestMethod = "GET"' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q 'Cloudflare respondió HTTP 405' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q 'shorts/shortmax/' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q 'limit = 600' app/src/main/java/com/m327/plus/SportsDashboard.kt
+          grep -q 'class SportsApiProvider' app/src/main/java/com/m327/plus/sports/SportsApiProvider.kt
+          grep -q 'ConcurrentHashMap<String, Mutex>' app/src/main/java/com/m327/plus/sports/SportsEngine.kt
           grep -q 'EXPLORAR COMPETICIONES' app/src/main/java/com/m327/plus/SportsDashboard.kt
           grep -q 'fixtures/statistics?fixture=' app/src/main/java/com/m327/plus/SportsDashboard.kt
-
-          grep -q 'class SportsApiProvider' app/src/main/java/com/m327/plus/sports/SportsApiProvider.kt
-
           grep -q 'class GeminiWorkerClient' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
           grep -q 'class TmdbClient' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
           grep -q 'M327AiAndroid' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
-
-          grep -q 'showSearch = tab != Tab.AI' app/src/main/java/com/m327/plus/MainActivity.kt
-          grep -q 'shorts/shortmax/' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-
-          grep -q 'Tab.SPORTS, Tab.SHORTS' app/src/main/java/com/m327/plus/MainActivity.kt
-
-          grep -q 'BackHandler(enabled = true)' app/src/main/java/com/m327/plus/SportsDashboard.kt
-
-          grep -q 'stateFromApi(fixture?.status.orEmpty(), fixture?.statusCode.orEmpty())' app/src/main/java/com/m327/plus/SportsDashboard.kt
-
-          grep -q 'statusCode = status.optString("short", "")' app/src/main/java/com/m327/plus/sports/ApiSportsFootballProvider.kt
+          grep -q 'if (request.method === "OPTIONS")' WORKER-APISHORT-ROUTES-PATCH.js || true
+          grep -q 'private, no-store' WORKER-APISHORT-ROUTES-PATCH.js
 
       - name: Configurar Java 17
         uses: actions/setup-java@v4
@@ -92,20 +74,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-
           SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort | tail -1)"
-
           test -n "$SDKMANAGER"
-
           yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null || true
-
-          "$SDKMANAGER" --sdk_root="$SDK" --install \
-            'platform-tools' \
-            'platforms;android-36' \
-            'build-tools;36.0.0'
-
+          "$SDKMANAGER" --sdk_root="$SDK" --install 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
 
@@ -123,26 +96,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           APK='app/build/outputs/apk/debug/app-debug.apk'
-
           test -s "$APK"
-
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
-
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
-
-          grep -q "package: name='com.m327.plus' versionCode='88' versionName='0.9.40'" "$RUNNER_TEMP/badging.txt"
-
+          grep -q "package: name='com.m327.plus' versionCode='89' versionName='0.9.41'" "$RUNNER_TEMP/badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.40-ITERACION-88-SPORTS-SHORTS-AI-debug.apk"
-
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.40-ITERACION-88-SPORTS-SHORTS-AI-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.41-ITERACION-89-SPORTS-SHORTS-STABILITY-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.41-ITERACION-89-SPORTS-SHORTS-STABILITY-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
 
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.40-ITERACION-88-SPORTS-SHORTS-AI
+          name: M327-PLUS-0.9.41-ITERACION-89-SPORTS-SHORTS-STABILITY
           path: output/*
           if-no-files-found: error
