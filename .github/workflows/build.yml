@@ -1,20 +1,17 @@
-name: M327 PLUS 0.9.46 - Iteracion 94 - Build robusto
+name: M327 PLUS 0.9.47 - Iteracion 95
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - '**/*.zip'
+      - '**M327-PLUS-0.9.47-ITERACION-95-TV-CATEGORIES-BUILD-FIX.zip'
       - '.github/workflows/build.yml'
-      - 'app/**'
-      - 'build.gradle.kts'
-      - 'settings.gradle.kts'
 
 permissions:
   contents: read
 
 concurrency:
-  group: m327-plus-iter94-${{ github.ref }}
+  group: m327-plus-iter95-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -25,44 +22,41 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Localizar y preparar proyecto
+      - name: Localizar y extraer ZIP de Iteracion 95
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          EXPECTED='M327-PLUS-0.9.46-ITERACION-94-SHORTS-FOCUS-FIX.zip'
-          DEST="$RUNNER_TEMP/m327-plus-iter94"
-          mkdir -p "$DEST"
-
-          ZIP_PATH="$(find "$GITHUB_WORKSPACE" -type f -name "$EXPECTED" -print -quit || true)"
-          if [[ -n "$ZIP_PATH" ]]; then
-            echo "ZIP encontrado: $ZIP_PATH"
-            unzip -t "$ZIP_PATH"
-            unzip -q "$ZIP_PATH" -d "$DEST"
-            PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
-          else
-            echo "No se encontró el ZIP; se utilizará el proyecto fuente del repositorio."
-            PROJECT="$(find "$GITHUB_WORKSPACE" -type f -name settings.gradle.kts -not -path '*/.gradle/*' -printf '%h\n' | head -1)"
+          EXPECTED='M327-PLUS-0.9.47-ITERACION-95-TV-CATEGORIES-BUILD-FIX.zip'
+          ZIP_PATH="$(find "$GITHUB_WORKSPACE" -type f -name "$EXPECTED" -print -quit)"
+          if [[ -z "$ZIP_PATH" ]]; then
+            echo "ERROR: No se encontró $EXPECTED en el repositorio. Súbelo mediante Code > Add file > Upload files." >&2
+            echo 'Archivos ZIP encontrados:' >&2
+            find "$GITHUB_WORKSPACE" -type f -iname '*.zip' -print >&2 || true
+            exit 1
           fi
-
-          test -n "${PROJECT:-}"
-          test -f "$PROJECT/app/build.gradle.kts"
-          test -d "$PROJECT/app/src/main"
-          echo "Proyecto seleccionado: $PROJECT"
+          echo "ZIP encontrado: $ZIP_PATH"
+          unzip -t "$ZIP_PATH"
+          DEST="$RUNNER_TEMP/m327-plus-iter95"
+          mkdir -p "$DEST"
+          unzip -q "$ZIP_PATH" -d "$DEST"
+          PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
+          test -n "$PROJECT"
           echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
 
-      - name: Verificar identidad y correcciones
+      - name: Verificar proyecto y cambios
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
           set -euo pipefail
           grep -q 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -q 'versionCode = 94' app/build.gradle.kts
-          grep -q 'versionName = "0.9.46"' app/build.gradle.kts
+          grep -q 'versionCode = 95' app/build.gradle.kts
+          grep -q 'versionName = "0.9.47"' app/build.gradle.kts
+          grep -q 'Text("▦  TODOS")' app/src/main/java/com/m327/plus/MainActivity.kt
           grep -q 'import androidx.compose.foundation.focusGroup' app/src/main/java/com/m327/plus/ShortsIntegration.kt
           grep -q '@OptIn(ExperimentalComposeUiApi::class)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          ! grep -q 'import androidx.compose.ui.focus.focusGroup' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          ! grep -q 'LinearProgressIndicator' app/src/main/java/com/m327/plus/SportsDashboard.kt
+          grep -q 'handleApiShort' WORKER-M327-PLUS-ROUTES-PATCH.js
+          grep -q 'handleM327SpeedTest' WORKER-M327-PLUS-ROUTES-PATCH.js
 
       - name: Configurar Java 17
         uses: actions/setup-java@v4
@@ -103,14 +97,14 @@ jobs:
           test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
-          grep -q "package: name='com.m327.plus' versionCode='94' versionName='0.9.46'" "$RUNNER_TEMP/badging.txt"
+          grep -q "package: name='com.m327.plus' versionCode='95' versionName='0.9.47'" "$RUNNER_TEMP/badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.46-ITERACION-94-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.46-ITERACION-94-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.47-ITERACION-95-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.47-ITERACION-95-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
 
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.46-ITERACION-94
+          name: M327-PLUS-0.9.47-ITERACION-95
           path: output/*
           if-no-files-found: error
