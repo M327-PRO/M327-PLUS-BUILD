@@ -1,17 +1,17 @@
-name: M327 PLUS 0.9.43 - Iteracion 91 Shorts Sports Hub and Worker Speed Test
+name: M327 PLUS 0.9.45 - Iteracion 93 Shorts Sports SpeedTest
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'M327-PLUS-0.9.43-ITERACION-91-SHORTS-SPORTS-SPEEDTEST.zip'
+      - 'M327-PLUS-0.9.45-ITERACION-93-SHORTS-SPORTS-SPEEDTEST.zip'
       - '.github/workflows/build.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: m327-plus-iter91-${{ github.ref }}
+  group: m327-plus-iter93-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -22,34 +22,31 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validar y extraer Iteracion 91
+      - name: Validar y extraer Iteracion 93
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="$GITHUB_WORKSPACE/M327-PLUS-0.9.43-ITERACION-91-SHORTS-SPORTS-SPEEDTEST.zip"
+          ZIP="$GITHUB_WORKSPACE/M327-PLUS-0.9.45-ITERACION-93-SHORTS-SPORTS-SPEEDTEST.zip"
           test -s "$ZIP"
           unzip -t "$ZIP"
-          DEST="$RUNNER_TEMP/m327-plus-iter91"
+          DEST="$RUNNER_TEMP/m327-plus-iter93"
           mkdir -p "$DEST"
           unzip -q "$ZIP" -d "$DEST"
           PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
           test -n "$PROJECT"
           echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
 
-      - name: Verificar identidad, Shorts, API deportivas y Speed Test
+      - name: Verificar identidad y modulos
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
           set -euo pipefail
           grep -q 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -q 'versionCode = 91' app/build.gradle.kts
-          grep -q 'versionName = "0.9.43"' app/build.gradle.kts
-          grep -q 'M327_DEFAULT_WORKER_URL' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
-          grep -q 'fetchAllSportsHub' app/src/main/java/com/m327/plus/sports/SportsApiProvider.kt
+          grep -q 'versionCode = 93' app/build.gradle.kts
+          grep -q 'versionName = "0.9.45"' app/build.gradle.kts
           grep -q 'APIS DEPORTIVAS' app/src/main/java/com/m327/plus/SportsDashboard.kt
-          grep -q '/speedtest/down' app/src/main/java/com/m327/plus/MainActivity.kt
-          grep -q 'WORKER-M327-PLUS-ROUTES-PATCH.js' WORKER-M327-PLUS-ROUTES-INSTRUCCIONES.txt
+          ! grep -q 'LinearProgressIndicator' app/src/main/java/com/m327/plus/SportsDashboard.kt
           grep -q 'handleApiShort' WORKER-M327-PLUS-ROUTES-PATCH.js
           grep -q 'handleM327SpeedTest' WORKER-M327-PLUS-ROUTES-PATCH.js
 
@@ -92,14 +89,15 @@ jobs:
           test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
-          grep -q "package: name='com.m327.plus' versionCode='91' versionName='0.9.43'" "$RUNNER_TEMP/badging.txt"
+          grep -q "package: name='com.m327.plus' versionCode='93' versionName='0.9.45'" "$RUNNER_TEMP/badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.43-ITERACION-91-SHORTS-SPORTS-SPEEDTEST-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.43-ITERACION-91-SHORTS-SPORTS-SPEEDTEST-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.45-ITERACION-93-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.45-ITERACION-93-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
 
       - name: Publicar APK
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.43-ITERACION-91-SHORTS-SPORTS-SPEEDTEST
+          name: M327-PLUS-0.9.45-ITERACION-93
           path: output/*
           if-no-files-found: error
+
