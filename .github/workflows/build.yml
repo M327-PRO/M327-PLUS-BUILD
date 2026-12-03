@@ -1,17 +1,17 @@
-name: M327 PLUS 0.9.51 - Iteracion 99 Compiler Fix
+name: M327 PLUS 0.9.52 - Iteracion 100 AI Shorts Sports
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'M327-PLUS-0.9.51-ITERACION-99-COMPILER-FIX.zip'
+      - 'M327-PLUS-0.9.52-ITERACION-100-AI-SHORTS-SPORTS.zip'
       - '.github/workflows/build.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: m327-plus-iter99-${{ github.ref }}
+  group: m327-plus-iter100-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -22,36 +22,36 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Localizar y extraer Iteracion 99
+      - name: Localizar y extraer Iteracion 100
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          EXPECTED='M327-PLUS-0.9.51-ITERACION-99-COMPILER-FIX.zip'
+          EXPECTED='M327-PLUS-0.9.52-ITERACION-100-AI-SHORTS-SPORTS.zip'
           ZIP_PATH="$(find "$GITHUB_WORKSPACE" -type f -name "$EXPECTED" -print -quit)"
           test -n "$ZIP_PATH" || { echo "No se encontró $EXPECTED"; exit 1; }
           unzip -t "$ZIP_PATH"
-          DEST="$RUNNER_TEMP/m327-plus-iter99"
+          DEST="$RUNNER_TEMP/m327-plus-iter100"
           mkdir -p "$DEST"
           unzip -q "$ZIP_PATH" -d "$DEST"
           PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
           test -n "$PROJECT"
           test -f "$PROJECT/app/build.gradle.kts"
-          test -f "$PROJECT/app/src/main/java/com/m327/plus/MediaAiIntegrations.kt"
           echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
 
-      - name: Verificar identidad y correccion Kotlin
+      - name: Verificar identidad y cambios de Iteracion 100
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
           set -euo pipefail
           grep -q 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -q 'versionCode = 99' app/build.gradle.kts
-          grep -q 'versionName = "0.9.51"' app/build.gradle.kts
-          grep -q 'import androidx.compose.ui.text.input.ImeAction' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
-          ! grep -q 'androidx.compose.ui.input.ime.ImeAction' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
-          grep -q 'RecognizerIntent' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
-          grep -q 'findEpisodeArray' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q 'versionCode = 100' app/build.gradle.kts
+          grep -q 'versionName = "0.9.52"' app/build.gradle.kts
+          grep -q 'fun submitAiPrompt()' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
+          grep -q 'onSend = { submitAiPrompt() }' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
+          grep -q 'val lookupId = drama.id.ifBlank { drama.code }' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q 'SPORTS INFO' app/src/main/java/com/m327/plus/SportsDashboard.kt
+          grep -q 'sport=\$safeSport' app/src/main/java/com/m327/plus/sports/SportsApiProvider.kt
 
       - name: Configurar Java 17
         uses: actions/setup-java@v4
@@ -93,14 +93,14 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
           test -n "$AAPT"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
-          grep -q "package: name='com.m327.plus' versionCode='99' versionName='0.9.51'" "$RUNNER_TEMP/badging.txt"
+          grep -q "package: name='com.m327.plus' versionCode='100' versionName='0.9.52'" "$RUNNER_TEMP/badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.51-ITERACION-99-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.51-ITERACION-99-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.52-ITERACION-100-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.52-ITERACION-100-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
 
       - name: Publicar APK instalable
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.51-ITERACION-99
+          name: M327-PLUS-0.9.52-ITERACION-100
           path: output/*
           if-no-files-found: error
