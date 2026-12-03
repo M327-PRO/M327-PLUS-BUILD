@@ -1,17 +1,17 @@
-name: M327 PLUS 0.9.47 - Iteracion 95
+name: M327 PLUS 0.9.48 - Iteracion 96 Shorts Adaptive Player
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - '**M327-PLUS-0.9.47-ITERACION-95-TV-CATEGORIES-BUILD-FIX.zip'
+      - 'M327-PLUS-0.9.48-ITERACION-96-SHORTS-ADAPTIVE-PLAYER.zip'
       - '.github/workflows/build.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: m327-plus-iter95-${{ github.ref }}
+  group: m327-plus-iter96-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -22,39 +22,37 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Localizar y extraer ZIP de Iteracion 95
+      - name: Localizar y extraer Iteracion 96
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          EXPECTED='M327-PLUS-0.9.47-ITERACION-95-TV-CATEGORIES-BUILD-FIX.zip'
+          EXPECTED='M327-PLUS-0.9.48-ITERACION-96-SHORTS-ADAPTIVE-PLAYER.zip'
           ZIP_PATH="$(find "$GITHUB_WORKSPACE" -type f -name "$EXPECTED" -print -quit)"
-          if [[ -z "$ZIP_PATH" ]]; then
-            echo "ERROR: No se encontró $EXPECTED en el repositorio. Súbelo mediante Code > Add file > Upload files." >&2
-            echo 'Archivos ZIP encontrados:' >&2
-            find "$GITHUB_WORKSPACE" -type f -iname '*.zip' -print >&2 || true
-            exit 1
-          fi
-          echo "ZIP encontrado: $ZIP_PATH"
+          test -n "$ZIP_PATH" || { echo "No se encontró $EXPECTED en el repositorio."; exit 1; }
+          test -s "$ZIP_PATH"
           unzip -t "$ZIP_PATH"
-          DEST="$RUNNER_TEMP/m327-plus-iter95"
+          DEST="$RUNNER_TEMP/m327-plus-iter96"
           mkdir -p "$DEST"
           unzip -q "$ZIP_PATH" -d "$DEST"
           PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
           test -n "$PROJECT"
+          test -f "$PROJECT/app/build.gradle.kts"
+          test -f "$PROJECT/app/src/main/java/com/m327/plus/MainActivity.kt"
+          test -f "$PROJECT/app/src/main/java/com/m327/plus/ShortsIntegration.kt"
           echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
 
-      - name: Verificar proyecto y cambios
+      - name: Verificar identidad y cambios
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
           set -euo pipefail
           grep -q 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -q 'versionCode = 95' app/build.gradle.kts
-          grep -q 'versionName = "0.9.47"' app/build.gradle.kts
-          grep -q 'Text("▦  TODOS")' app/src/main/java/com/m327/plus/MainActivity.kt
-          grep -q 'import androidx.compose.foundation.focusGroup' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q '@OptIn(ExperimentalComposeUiApi::class)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q 'versionCode = 96' app/build.gradle.kts
+          grep -q 'versionName = "0.9.48"' app/build.gradle.kts
+          grep -q 'showAccountActions = tab == Tab.HOME' app/src/main/java/com/m327/plus/MainActivity.kt
+          grep -q 'onVideoSizeChanged' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q 'rememberLazyListState' app/src/main/java/com/m327/plus/ShortsIntegration.kt
           grep -q 'handleApiShort' WORKER-M327-PLUS-ROUTES-PATCH.js
           grep -q 'handleM327SpeedTest' WORKER-M327-PLUS-ROUTES-PATCH.js
 
@@ -96,15 +94,16 @@ jobs:
           APK='app/build/outputs/apk/debug/app-debug.apk'
           test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          test -n "$AAPT"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
-          grep -q "package: name='com.m327.plus' versionCode='95' versionName='0.9.47'" "$RUNNER_TEMP/badging.txt"
+          grep -q "package: name='com.m327.plus' versionCode='96' versionName='0.9.48'" "$RUNNER_TEMP/badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.47-ITERACION-95-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.47-ITERACION-95-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.48-ITERACION-96-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.48-ITERACION-96-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
 
-      - name: Publicar APK
+      - name: Publicar APK instalable
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.47-ITERACION-95
+          name: M327-PLUS-0.9.48-ITERACION-96
           path: output/*
           if-no-files-found: error
