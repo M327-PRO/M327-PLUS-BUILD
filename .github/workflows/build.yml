@@ -1,17 +1,17 @@
-name: M327 PLUS 0.9.48 - Iteracion 96 Shorts Adaptive Player
+name: M327 PLUS 0.9.49 - Iteracion 97 Shorts + Home View More
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'M327-PLUS-0.9.48-ITERACION-96-SHORTS-ADAPTIVE-PLAYER.zip'
+      - 'M327-PLUS-0.9.49-ITERACION-97-SHORTS-HOME-CONTINUATION.zip'
       - '.github/workflows/build.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: m327-plus-iter96-${{ github.ref }}
+  group: m327-plus-iter97-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -22,17 +22,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Localizar y extraer Iteracion 96
+      - name: Localizar y extraer Iteracion 97
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          EXPECTED='M327-PLUS-0.9.48-ITERACION-96-SHORTS-ADAPTIVE-PLAYER.zip'
+          EXPECTED='M327-PLUS-0.9.49-ITERACION-97-SHORTS-HOME-CONTINUATION.zip'
           ZIP_PATH="$(find "$GITHUB_WORKSPACE" -type f -name "$EXPECTED" -print -quit)"
           test -n "$ZIP_PATH" || { echo "No se encontró $EXPECTED en el repositorio."; exit 1; }
           test -s "$ZIP_PATH"
           unzip -t "$ZIP_PATH"
-          DEST="$RUNNER_TEMP/m327-plus-iter96"
+          DEST="$RUNNER_TEMP/m327-plus-iter97"
           mkdir -p "$DEST"
           unzip -q "$ZIP_PATH" -d "$DEST"
           PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
@@ -48,10 +48,11 @@ jobs:
         run: |
           set -euo pipefail
           grep -q 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -q 'versionCode = 96' app/build.gradle.kts
-          grep -q 'versionName = "0.9.48"' app/build.gradle.kts
+          grep -q 'versionCode = 97' app/build.gradle.kts
+          grep -q 'versionName = "0.9.49"' app/build.gradle.kts
           grep -q 'showAccountActions = tab == Tab.HOME' app/src/main/java/com/m327/plus/MainActivity.kt
           grep -q 'onVideoSizeChanged' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q 'showViewMore = true' app/src/main/java/com/m327/plus/MainActivity.kt
           grep -q 'rememberLazyListState' app/src/main/java/com/m327/plus/ShortsIntegration.kt
           grep -q 'handleApiShort' WORKER-M327-PLUS-ROUTES-PATCH.js
           grep -q 'handleM327SpeedTest' WORKER-M327-PLUS-ROUTES-PATCH.js
@@ -96,14 +97,14 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
           test -n "$AAPT"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
-          grep -q "package: name='com.m327.plus' versionCode='96' versionName='0.9.48'" "$RUNNER_TEMP/badging.txt"
+          grep -q "package: name='com.m327.plus' versionCode='97' versionName='0.9.49'" "$RUNNER_TEMP/badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.48-ITERACION-96-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.48-ITERACION-96-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.49-ITERACION-97-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.49-ITERACION-97-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
 
       - name: Publicar APK instalable
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.48-ITERACION-96
+          name: M327-PLUS-0.9.49-ITERACION-97
           path: output/*
           if-no-files-found: error
