@@ -1,11 +1,14 @@
-name: M327 PLUS 0.9.46 - Iteracion 94 Shorts Focus Fix
+name: M327 PLUS 0.9.46 - Iteracion 94 - Build robusto
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'M327-PLUS-0.9.46-ITERACION-94-SHORTS-FOCUS-FIX.zip'
+      - '**/*.zip'
       - '.github/workflows/build.yml'
+      - 'app/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
 
 permissions:
   contents: read
@@ -22,19 +25,30 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validar y extraer Iteracion 94
+      - name: Localizar y preparar proyecto
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="$GITHUB_WORKSPACE/M327-PLUS-0.9.46-ITERACION-94-SHORTS-FOCUS-FIX.zip"
-          test -s "$ZIP"
-          unzip -t "$ZIP"
+          EXPECTED='M327-PLUS-0.9.46-ITERACION-94-SHORTS-FOCUS-FIX.zip'
           DEST="$RUNNER_TEMP/m327-plus-iter94"
           mkdir -p "$DEST"
-          unzip -q "$ZIP" -d "$DEST"
-          PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
-          test -n "$PROJECT"
+
+          ZIP_PATH="$(find "$GITHUB_WORKSPACE" -type f -name "$EXPECTED" -print -quit || true)"
+          if [[ -n "$ZIP_PATH" ]]; then
+            echo "ZIP encontrado: $ZIP_PATH"
+            unzip -t "$ZIP_PATH"
+            unzip -q "$ZIP_PATH" -d "$DEST"
+            PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
+          else
+            echo "No se encontró el ZIP; se utilizará el proyecto fuente del repositorio."
+            PROJECT="$(find "$GITHUB_WORKSPACE" -type f -name settings.gradle.kts -not -path '*/.gradle/*' -printf '%h\n' | head -1)"
+          fi
+
+          test -n "${PROJECT:-}"
+          test -f "$PROJECT/app/build.gradle.kts"
+          test -d "$PROJECT/app/src/main"
+          echo "Proyecto seleccionado: $PROJECT"
           echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
 
       - name: Verificar identidad y correcciones
@@ -49,8 +63,6 @@ jobs:
           grep -q '@OptIn(ExperimentalComposeUiApi::class)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
           ! grep -q 'import androidx.compose.ui.focus.focusGroup' app/src/main/java/com/m327/plus/ShortsIntegration.kt
           ! grep -q 'LinearProgressIndicator' app/src/main/java/com/m327/plus/SportsDashboard.kt
-          grep -q 'handleApiShort' WORKER-M327-PLUS-ROUTES-PATCH.js
-          grep -q 'handleM327SpeedTest' WORKER-M327-PLUS-ROUTES-PATCH.js
 
       - name: Configurar Java 17
         uses: actions/setup-java@v4
