@@ -1,17 +1,17 @@
-name: build
+name: M327 PLUS 0.9.62 - Iteracion 110 Shorts Referencia Visual y Paginacion
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'M327-PLUS-0.9.61-ITERACION-109-SHORTS-REDISENO-23-PLATAFORMAS.zip'
-      - '.github/workflows/build.yml'
+      - 'M327-PLUS-0.9.62-ITERACION-110-SHORTS-REFERENCIA-VISUAL-PAGINACION.zip'
+      - '.github/workflows/build-iteracion-110.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: m327-plus-iter109-${{ github.ref }}
+  group: m327-plus-iter110-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -22,46 +22,57 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Localizar y extraer Iteracion 109
+      - name: Localizar y extraer Iteracion 110
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="$GITHUB_WORKSPACE/M327-PLUS-0.9.61-ITERACION-109-SHORTS-REDISENO-23-PLATAFORMAS.zip"
-          test -s "$ZIP" || { echo 'No se encontro el ZIP 0.9.61 Iteracion 109 en la raiz del repositorio'; exit 1; }
-          unzip -t "$ZIP"
-          DEST="$RUNNER_TEMP/m327-plus-iter109"
+          ZIP_NAME='M327-PLUS-0.9.62-ITERACION-110-SHORTS-REFERENCIA-VISUAL-PAGINACION.zip'
+          ZIP_PATH="$GITHUB_WORKSPACE/$ZIP_NAME"
+          if [[ ! -s "$ZIP_PATH" ]]; then
+            echo "No se encontro $ZIP_NAME en la raiz del repositorio"
+            echo "Archivos ZIP disponibles:"
+            find "$GITHUB_WORKSPACE" -maxdepth 2 -type f -iname '*.zip' -print
+            exit 1
+          fi
+          unzip -t "$ZIP_PATH"
+          DEST="$RUNNER_TEMP/m327-plus-iter110"
           mkdir -p "$DEST"
-          unzip -q "$ZIP" -d "$DEST"
+          unzip -q "$ZIP_PATH" -d "$DEST"
           SETTINGS_FILE="$(find "$DEST" -type f -name settings.gradle.kts -print -quit)"
-          test -n "$SETTINGS_FILE" || { echo 'No se encontro settings.gradle.kts dentro del ZIP'; exit 1; }
+          if [[ -z "$SETTINGS_FILE" ]]; then
+            echo 'No se encontro settings.gradle.kts despues de extraer el ZIP'
+            find "$DEST" -maxdepth 4 -type f -print | head -100
+            exit 1
+          fi
           PROJECT="$(dirname "$SETTINGS_FILE")"
-          test -n "$PROJECT" || { echo 'No se encontro settings.gradle.kts dentro del ZIP'; exit 1; }
           test -s "$PROJECT/app/build.gradle.kts"
+          echo "Proyecto localizado en: $PROJECT"
           echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
 
-      - name: Verificar identidad y 23 plataformas
+      - name: Verificar identidad y cambios Shorts
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
           set -euo pipefail
           grep -Fq 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -Fq 'versionCode = 109' app/build.gradle.kts
-          grep -Fq 'versionName = "0.9.61"' app/build.gradle.kts
-          grep -Fq 'Text("MINIDRAMAS"' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -Fq 'Text("PLATAFORMAS"' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -Fq 'GridCells.Fixed(if (isTvDevice || configuration.screenWidthDp >= 600) 6 else 4)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -Fq 'versionCode = 110' app/build.gradle.kts
+          grep -Fq 'versionName = "0.9.62"' app/build.gradle.kts
+          grep -Fq 'Text("M327 SHORTS"' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -Fq 'Minidramas en formato vertical' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -Fq 'LazyRow(state = platformRowState' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -Fq 'popularSpanish(page)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
           python3 - <<'PYCODE'
           from pathlib import Path
           import re
-          source = Path('app/src/main/java/com/m327/plus/ShortsIntegration.kt').read_text(encoding='utf-8')
-          match = re.search(r'val platformOptions = remember \{ listOf\((.*?)\n    \) \}', source, re.S)
-          if not match:
-              raise SystemExit('No se encontro el bloque platformOptions')
-          items = re.findall(r'"([a-z0-9]+)"\s+to\s+"[^"]+"', match.group(1))
-          if len(items) != 23 or len(set(items)) != 23:
-              raise SystemExit(f'Se esperaban 23 plataformas unicas; encontradas: {len(items)}')
-          print('OK: 23 plataformas unicas verificadas')
+          p = Path('app/src/main/java/com/m327/plus/ShortsIntegration.kt').read_text()
+          m = re.search(r'val platformOptions = remember \{ listOf\((.*?)\n    \) \}', p, re.S)
+          if not m:
+              raise SystemExit('No se encontro la lista platformOptions')
+          platforms = re.findall(r'"([a-z0-9]+)"\s+to\s+"[^"]+"', m.group(1))
+          if len(platforms) != 23 or len(set(platforms)) != 23:
+              raise SystemExit(f'Se esperaban 23 plataformas unicas; encontradas: {len(platforms)}')
+          print('Validacion correcta: 23 plataformas unicas')
           PYCODE
 
       - name: Configurar Java 17
@@ -78,7 +89,7 @@ jobs:
         run: |
           set -euo pipefail
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort | tail -1)"
+          SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager -print | sort | tail -1)"
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null || true
           "$SDKMANAGER" --sdk_root="$SDK" --install 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
@@ -101,18 +112,17 @@ jobs:
           set -euo pipefail
           APK='app/build/outputs/apk/debug/app-debug.apk'
           test -s "$APK"
-          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
           test -n "$AAPT"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.m327.plus' versionCode='109' versionName='0.9.61'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.m327.plus' versionCode='110' versionName='0.9.62'" "$RUNNER_TEMP/badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.61-ITERACION-109-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.61-ITERACION-109-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.62-ITERACION-110-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.62-ITERACION-110-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
 
       - name: Publicar APK instalable
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.61-ITERACION-109
+          name: M327-PLUS-0.9.62-ITERACION-110
           path: output/*
           if-no-files-found: error
-          retention-days: 14
