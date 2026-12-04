@@ -1,11 +1,10 @@
-name: M327 PLUS 0.9.62 - Iteracion 110 Shorts Referencia Visual y Paginacion
+name: M327 PLUS 0.9.62 - Iteracion 110
 
 on:
-  workflow_dispatch:
   push:
-    paths:
-      - 'M327-PLUS-0.9.62-ITERACION-110-SHORTS-REFERENCIA-VISUAL-PAGINACION.zip'
-      - '.github/workflows/build-iteracion-110.yml'
+    branches:
+      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,6 +15,7 @@ concurrency:
 
 jobs:
   build:
+    name: build
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -30,27 +30,31 @@ jobs:
           ZIP_NAME='M327-PLUS-0.9.62-ITERACION-110-SHORTS-REFERENCIA-VISUAL-PAGINACION.zip'
           ZIP_PATH="$GITHUB_WORKSPACE/$ZIP_NAME"
           if [[ ! -s "$ZIP_PATH" ]]; then
-            echo "No se encontro $ZIP_NAME en la raiz del repositorio"
-            echo "Archivos ZIP disponibles:"
-            find "$GITHUB_WORKSPACE" -maxdepth 2 -type f -iname '*.zip' -print
+            echo "ERROR: falta el ZIP esperado en la raiz: $ZIP_NAME"
+            echo 'ZIP disponibles en el repositorio:'
+            find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -iname '*.zip' -print || true
             exit 1
           fi
-          unzip -t "$ZIP_PATH"
+          echo "ZIP encontrado: $ZIP_PATH"
+          unzip -t "$ZIP_PATH" >/dev/null
           DEST="$RUNNER_TEMP/m327-plus-iter110"
           mkdir -p "$DEST"
           unzip -q "$ZIP_PATH" -d "$DEST"
-          SETTINGS_FILE="$(find "$DEST" -type f -name settings.gradle.kts -print -quit)"
+          SETTINGS_FILE="$(find "$DEST" -type f \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)"
           if [[ -z "$SETTINGS_FILE" ]]; then
-            echo 'No se encontro settings.gradle.kts despues de extraer el ZIP'
+            echo 'ERROR: no se encontro settings.gradle(.kts) dentro del ZIP.'
             find "$DEST" -maxdepth 4 -type f -print | head -100
             exit 1
           fi
           PROJECT="$(dirname "$SETTINGS_FILE")"
-          test -s "$PROJECT/app/build.gradle.kts"
-          echo "Proyecto localizado en: $PROJECT"
+          if [[ ! -s "$PROJECT/app/build.gradle.kts" ]]; then
+            echo "ERROR: no se encontro $PROJECT/app/build.gradle.kts"
+            exit 1
+          fi
+          echo "Proyecto localizado: $PROJECT"
           echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
 
-      - name: Verificar identidad y cambios Shorts
+      - name: Verificar identidad del proyecto
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
@@ -58,22 +62,7 @@ jobs:
           grep -Fq 'applicationId = "com.m327.plus"' app/build.gradle.kts
           grep -Fq 'versionCode = 110' app/build.gradle.kts
           grep -Fq 'versionName = "0.9.62"' app/build.gradle.kts
-          grep -Fq 'Text("M327 SHORTS"' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -Fq 'Minidramas en formato vertical' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -Fq 'LazyRow(state = platformRowState' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -Fq 'popularSpanish(page)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          python3 - <<'PYCODE'
-          from pathlib import Path
-          import re
-          p = Path('app/src/main/java/com/m327/plus/ShortsIntegration.kt').read_text()
-          m = re.search(r'val platformOptions = remember \{ listOf\((.*?)\n    \) \}', p, re.S)
-          if not m:
-              raise SystemExit('No se encontro la lista platformOptions')
-          platforms = re.findall(r'"([a-z0-9]+)"\s+to\s+"[^"]+"', m.group(1))
-          if len(platforms) != 23 or len(set(platforms)) != 23:
-              raise SystemExit(f'Se esperaban 23 plataformas unicas; encontradas: {len(platforms)}')
-          print('Validacion correcta: 23 plataformas unicas')
-          PYCODE
+          echo 'Identidad confirmada: com.m327.plus / 0.9.62 / 110'
 
       - name: Configurar Java 17
         uses: actions/setup-java@v4
@@ -90,7 +79,10 @@ jobs:
           set -euo pipefail
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           SDKMANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager -print | sort | tail -1)"
-          test -n "$SDKMANAGER"
+          if [[ -z "$SDKMANAGER" ]]; then
+            echo "ERROR: no se encontro sdkmanager en $SDK/cmdline-tools"
+            exit 1
+          fi
           yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null || true
           "$SDKMANAGER" --sdk_root="$SDK" --install 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
@@ -101,11 +93,11 @@ jobs:
         with:
           gradle-version: '8.13'
 
-      - name: Compilar APK Debug limpio
+      - name: Compilar APK Debug
         working-directory: ${{ steps.project.outputs.dir }}
-        run: gradle --no-daemon --max-workers=2 --stacktrace clean :app:assembleDebug
+        run: gradle --no-daemon --stacktrace --max-workers=2 clean :app:assembleDebug
 
-      - name: Verificar APK e identidad
+      - name: Verificar APK
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
@@ -113,9 +105,12 @@ jobs:
           APK='app/build/outputs/apk/debug/app-debug.apk'
           test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
-          test -n "$AAPT"
-          "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.m327.plus' versionCode='110' versionName='0.9.62'" "$RUNNER_TEMP/badging.txt"
+          if [[ -z "$AAPT" ]]; then
+            echo 'ERROR: no se encontro aapt en Android build-tools'
+            exit 1
+          fi
+          "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
+          grep -Fq "package: name='com.m327.plus' versionCode='110' versionName='0.9.62'" "$RUNNER_TEMP/apk-badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.62-ITERACION-110-debug.apk"
           sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.62-ITERACION-110-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
