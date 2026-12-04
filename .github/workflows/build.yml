@@ -1,17 +1,17 @@
-name: M327 PLUS 0.9.60 - Iteracion 108 Shorts Fullscreen Player
+name: M327 PLUS 0.9.61 - Iteracion 109 Shorts Rediseño 23 Plataformas
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'M327-PLUS-0.9.60-ITERACION-108-SHORTS-FULLSCREEN-PLAYER.zip'
+      - 'M327-PLUS-0.9.61-ITERACION-109-SHORTS-REDISENO-23-PLATAFORMAS.zip'
       - '.github/workflows/build.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: m327-plus-iter108-${{ github.ref }}
+  group: m327-plus-iter109-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -22,16 +22,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Localizar y extraer Iteracion 107
+      - name: Localizar y extraer Iteracion 108
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          EXPECTED='M327-PLUS-0.9.60-ITERACION-108-SHORTS-FULLSCREEN-PLAYER.zip'
+          EXPECTED='M327-PLUS-0.9.61-ITERACION-109-SHORTS-REDISENO-23-PLATAFORMAS.zip'
           ZIP_PATH="$(find "$GITHUB_WORKSPACE" -type f -name "$EXPECTED" -print -quit)"
           test -n "$ZIP_PATH" || { echo "No se encontró $EXPECTED"; exit 1; }
           unzip -t "$ZIP_PATH"
-          DEST="$RUNNER_TEMP/m327-plus-iter108"
+          DEST="$RUNNER_TEMP/m327-plus-iter109"
           mkdir -p "$DEST"
           unzip -q "$ZIP_PATH" -d "$DEST"
           PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
@@ -46,8 +46,8 @@ jobs:
         run: |
           set -euo pipefail
           grep -q 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -q 'versionCode = 108' app/build.gradle.kts
-          grep -q 'versionName = "0.9.60"' app/build.gradle.kts
+          grep -q 'versionCode = 109' app/build.gradle.kts
+          grep -q 'versionName = "0.9.61"' app/build.gradle.kts
           grep -q 'import androidx.compose.ui.text.input.ImeAction' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
           ! grep -q 'androidx.compose.ui.input.ime.ImeAction' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
           grep -q 'RecognizerIntent' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
@@ -71,6 +71,10 @@ jobs:
           grep -q 'SCREEN_ORIENTATION_PORTRAIT' app/src/main/java/com/m327/plus/ShortsIntegration.kt
           grep -q 'SCREEN_ORIENTATION_FULL_SENSOR' app/src/main/java/com/m327/plus/ShortsIntegration.kt
           grep -q 'CONTENIDO VERTICAL' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q 'PLATAFORMAS' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q 'GridCells.Fixed(if (isTvDevice' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q '\"vigloo\" to \"Vigloo\"' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          test "$(grep -oE '\"(shortmax|blinkdrama|vibeshort|storyreel|dramarush|dramawave|dramabox|netshort|flextv|flickreels|reelshort|stardusttv|dramabite|starshort|microdrama|melolo|shortwave|cubetv|pinedrama|raptdrama|goodshort|joyreels|vigloo)\" to' app/src/main/java/com/m327/plus/ShortsIntegration.kt | sort -u | wc -l)" -eq 23
           grep -q 'else if (playerScreen)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
 
       - name: Configurar Java 17
@@ -113,14 +117,14 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
           test -n "$AAPT"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
-          grep -q "package: name='com.m327.plus' versionCode='108' versionName='0.9.60'" "$RUNNER_TEMP/badging.txt"
+          grep -q "package: name='com.m327.plus' versionCode='109' versionName='0.9.61'" "$RUNNER_TEMP/badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.60-ITERACION-108-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.60-ITERACION-108-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.61-ITERACION-109-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.61-ITERACION-109-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
 
       - name: Publicar APK instalable
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.60-ITERACION-108
+          name: M327-PLUS-0.9.61-ITERACION-109
           path: output/*
           if-no-files-found: error
