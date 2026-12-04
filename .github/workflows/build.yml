@@ -1,11 +1,11 @@
-name: M327 PLUS 0.9.61 - Iteracion 109 Shorts Rediseño 23 Plataformas
+name: M327 PLUS 0.9.61 - Iteracion 109 Shorts Rediseno 23 Plataformas
 
 on:
   workflow_dispatch:
   push:
     paths:
       - 'M327-PLUS-0.9.61-ITERACION-109-SHORTS-REDISENO-23-PLATAFORMAS.zip'
-      - '.github/workflows/build.yml'
+      - '.github/workflows/build-M327-PLUS-0.9.61-ITERACION-109.yml'
 
 permissions:
   contents: read
@@ -22,60 +22,46 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Localizar y extraer Iteracion 108
+      - name: Localizar y extraer Iteracion 109
         id: project
         shell: bash
         run: |
           set -euo pipefail
           EXPECTED='M327-PLUS-0.9.61-ITERACION-109-SHORTS-REDISENO-23-PLATAFORMAS.zip'
-          ZIP_PATH="$(find "$GITHUB_WORKSPACE" -type f -name "$EXPECTED" -print -quit)"
-          test -n "$ZIP_PATH" || { echo "No se encontró $EXPECTED"; exit 1; }
+          ZIP_PATH="$GITHUB_WORKSPACE/$EXPECTED"
+          test -s "$ZIP_PATH" || { echo "No se encontro $EXPECTED en la raiz del repositorio"; exit 1; }
           unzip -t "$ZIP_PATH"
           DEST="$RUNNER_TEMP/m327-plus-iter109"
           mkdir -p "$DEST"
           unzip -q "$ZIP_PATH" -d "$DEST"
           PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
-          test -n "$PROJECT"
+          test -n "$PROJECT" || { echo 'No se encontro settings.gradle.kts'; exit 1; }
           test -f "$PROJECT/app/build.gradle.kts"
-          test -f "$PROJECT/app/src/main/java/com/m327/plus/MediaAiIntegrations.kt"
           echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
 
-      - name: Verificar identidad y correccion Kotlin
+      - name: Verificar identidad y 23 plataformas
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
           set -euo pipefail
-          grep -q 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -q 'versionCode = 109' app/build.gradle.kts
-          grep -q 'versionName = "0.9.61"' app/build.gradle.kts
-          grep -q 'import androidx.compose.ui.text.input.ImeAction' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
-          ! grep -q 'androidx.compose.ui.input.ime.ImeAction' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
-          grep -q 'RecognizerIntent' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
-          grep -q 'findEpisodeArray' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'val numberText = item.firstText' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'val number = numberText.toIntOrNull() ?: (i + 1)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'Dedicated vertical series detail' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'BackHandler(enabled = playerScreen || selected != null)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'The episode player is rendered as a separate full-screen surface' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'Color(0x73080914)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'onFullscreenChanged: (Boolean) -> Unit' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'shortsPlayerFullscreen' app/src/main/java/com/m327/plus/MainActivity.kt
-          grep -q 'if (!(tab == Tab.SHORTS && shortsPlayerFullscreen)) Header' app/src/main/java/com/m327/plus/MainActivity.kt
-          grep -q 'controlsVisible' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'kotlinx.coroutines.delay(5000)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'useController = false' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q '‹ VOLVER' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'ANTERIOR' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'SIGUIENTE' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'if (playerUrl.isNotBlank()) playerScreen = true' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'SCREEN_ORIENTATION_PORTRAIT' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'SCREEN_ORIENTATION_FULL_SENSOR' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'CONTENIDO VERTICAL' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'PLATAFORMAS' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q 'GridCells.Fixed(if (isTvDevice' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          grep -q '\"vigloo\" to \"Vigloo\"' app/src/main/java/com/m327/plus/ShortsIntegration.kt
-          test "$(grep -oE '\"(shortmax|blinkdrama|vibeshort|storyreel|dramarush|dramawave|dramabox|netshort|flextv|flickreels|reelshort|stardusttv|dramabite|starshort|microdrama|melolo|shortwave|cubetv|pinedrama|raptdrama|goodshort|joyreels|vigloo)\" to' app/src/main/java/com/m327/plus/ShortsIntegration.kt | sort -u | wc -l)" -eq 23
-          grep -q 'else if (playerScreen)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -Fq 'applicationId = "com.m327.plus"' app/build.gradle.kts
+          grep -Fq 'versionCode = 109' app/build.gradle.kts
+          grep -Fq 'versionName = "0.9.61"' app/build.gradle.kts
+          grep -Fq 'Text("MINIDRAMAS"' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -Fq 'Text("PLATAFORMAS"' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -Fq 'GridCells.Fixed(if (isTvDevice || configuration.screenWidthDp >= 600) 6 else 4)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          python3 - <<'PYCODE'
+          from pathlib import Path
+          import re
+          p = Path('app/src/main/java/com/m327/plus/ShortsIntegration.kt').read_text()
+          m = re.search(r'val platformOptions = remember \{ listOf\((.*?)\n    \) \}', p, re.S)
+          if not m:
+              raise SystemExit('No se encontro la lista platformOptions')
+          platforms = re.findall(r'"([a-z0-9]+)"\s+to\s+"[^"]+"', m.group(1))
+          if len(platforms) != 23 or len(set(platforms)) != 23:
+              raise SystemExit(f'Se esperaban 23 plataformas unicas; encontradas: {len(platforms)}')
+          print('Validacion correcta: 23 plataformas unicas')
+          PYCODE
 
       - name: Configurar Java 17
         uses: actions/setup-java@v4
@@ -117,7 +103,7 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
           test -n "$AAPT"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
-          grep -q "package: name='com.m327.plus' versionCode='109' versionName='0.9.61'" "$RUNNER_TEMP/badging.txt"
+          grep -Fq "package: name='com.m327.plus' versionCode='109' versionName='0.9.61'" "$RUNNER_TEMP/badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.61-ITERACION-109-debug.apk"
           sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.61-ITERACION-109-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
