@@ -1,17 +1,17 @@
-name: M327 PLUS 0.9.56 - Iteracion 104 Shorts Vertical Mobile
+name: M327 PLUS 0.9.57 - Iteracion 105 Shorts Vertical Mobile
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'M327-PLUS-0.9.56-ITERACION-104-AI-SHORTS-STATE-FIX.zip'
+      - 'M327-PLUS-0.9.57-ITERACION-105-AI-SHORTS-PLAYER-SCREEN.zip'
       - '.github/workflows/build.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: m327-plus-iter104-${{ github.ref }}
+  group: m327-plus-iter105-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -22,16 +22,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Localizar y extraer Iteracion 104
+      - name: Localizar y extraer Iteracion 105
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          EXPECTED='M327-PLUS-0.9.56-ITERACION-104-AI-SHORTS-STATE-FIX.zip'
+          EXPECTED='M327-PLUS-0.9.57-ITERACION-105-AI-SHORTS-PLAYER-SCREEN.zip'
           ZIP_PATH="$(find "$GITHUB_WORKSPACE" -type f -name "$EXPECTED" -print -quit)"
           test -n "$ZIP_PATH" || { echo "No se encontró $EXPECTED"; exit 1; }
           unzip -t "$ZIP_PATH"
-          DEST="$RUNNER_TEMP/m327-plus-iter104"
+          DEST="$RUNNER_TEMP/m327-plus-iter105"
           mkdir -p "$DEST"
           unzip -q "$ZIP_PATH" -d "$DEST"
           PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
@@ -46,8 +46,8 @@ jobs:
         run: |
           set -euo pipefail
           grep -q 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -q 'versionCode = 104' app/build.gradle.kts
-          grep -q 'versionName = "0.9.56"' app/build.gradle.kts
+          grep -q 'versionCode = 105' app/build.gradle.kts
+          grep -q 'versionName = "0.9.57"' app/build.gradle.kts
           grep -q 'import androidx.compose.ui.text.input.ImeAction' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
           ! grep -q 'androidx.compose.ui.input.ime.ImeAction' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
           grep -q 'RecognizerIntent' app/src/main/java/com/m327/plus/MediaAiIntegrations.kt
@@ -55,6 +55,9 @@ jobs:
           grep -q 'val numberText = item.firstText' app/src/main/java/com/m327/plus/ShortsIntegration.kt
           grep -q 'val number = numberText.toIntOrNull() ?: (i + 1)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
           grep -q 'Dedicated vertical series detail' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q 'BackHandler(enabled = playerScreen || selected != null)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q 'M327 PLAYER' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -q 'if (playerUrl.isNotBlank()) playerScreen = true' app/src/main/java/com/m327/plus/ShortsIntegration.kt
           grep -q 'SCREEN_ORIENTATION_PORTRAIT' app/src/main/java/com/m327/plus/ShortsIntegration.kt
 
       - name: Configurar Java 17
@@ -97,14 +100,14 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
           test -n "$AAPT"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
-          grep -q "package: name='com.m327.plus' versionCode='104' versionName='0.9.56'" "$RUNNER_TEMP/badging.txt"
+          grep -q "package: name='com.m327.plus' versionCode='105' versionName='0.9.57'" "$RUNNER_TEMP/badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.56-ITERACION-104-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.56-ITERACION-104-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.57-ITERACION-105-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.57-ITERACION-105-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
 
       - name: Publicar APK instalable
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.56-ITERACION-104
+          name: M327-PLUS-0.9.57-ITERACION-105
           path: output/*
           if-no-files-found: error
