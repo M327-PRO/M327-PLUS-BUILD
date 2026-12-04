@@ -1,11 +1,11 @@
-name: M327 PLUS 0.9.61 - Iteracion 109 Shorts Rediseno 23 Plataformas
+name: build
 
 on:
   workflow_dispatch:
   push:
     paths:
       - 'M327-PLUS-0.9.61-ITERACION-109-SHORTS-REDISENO-23-PLATAFORMAS.zip'
-      - '.github/workflows/build-M327-PLUS-0.9.61-ITERACION-109.yml'
+      - '.github/workflows/build.yml'
 
 permissions:
   contents: read
@@ -27,16 +27,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          EXPECTED='M327-PLUS-0.9.61-ITERACION-109-SHORTS-REDISENO-23-PLATAFORMAS.zip'
-          ZIP_PATH="$GITHUB_WORKSPACE/$EXPECTED"
-          test -s "$ZIP_PATH" || { echo "No se encontro $EXPECTED en la raiz del repositorio"; exit 1; }
-          unzip -t "$ZIP_PATH"
+          ZIP="$GITHUB_WORKSPACE/M327-PLUS-0.9.61-ITERACION-109-SHORTS-REDISENO-23-PLATAFORMAS.zip"
+          test -s "$ZIP" || { echo 'No se encontro el ZIP 0.9.61 Iteracion 109 en la raiz del repositorio'; exit 1; }
+          unzip -t "$ZIP"
           DEST="$RUNNER_TEMP/m327-plus-iter109"
           mkdir -p "$DEST"
-          unzip -q "$ZIP_PATH" -d "$DEST"
-          PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\n' | head -1)"
-          test -n "$PROJECT" || { echo 'No se encontro settings.gradle.kts'; exit 1; }
-          test -f "$PROJECT/app/build.gradle.kts"
+          unzip -q "$ZIP" -d "$DEST"
+          PROJECT="$(find "$DEST" -type f -name settings.gradle.kts -printf '%h\\n' | head -1)"
+          test -n "$PROJECT" || { echo 'No se encontro settings.gradle.kts dentro del ZIP'; exit 1; }
+          test -s "$PROJECT/app/build.gradle.kts"
           echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
 
       - name: Verificar identidad y 23 plataformas
@@ -53,14 +52,14 @@ jobs:
           python3 - <<'PYCODE'
           from pathlib import Path
           import re
-          p = Path('app/src/main/java/com/m327/plus/ShortsIntegration.kt').read_text()
-          m = re.search(r'val platformOptions = remember \{ listOf\((.*?)\n    \) \}', p, re.S)
-          if not m:
-              raise SystemExit('No se encontro la lista platformOptions')
-          platforms = re.findall(r'"([a-z0-9]+)"\s+to\s+"[^"]+"', m.group(1))
-          if len(platforms) != 23 or len(set(platforms)) != 23:
-              raise SystemExit(f'Se esperaban 23 plataformas unicas; encontradas: {len(platforms)}')
-          print('Validacion correcta: 23 plataformas unicas')
+          source = Path('app/src/main/java/com/m327/plus/ShortsIntegration.kt').read_text(encoding='utf-8')
+          match = re.search(r'val platformOptions = remember \{ listOf\((.*?)\n    \) \}', source, re.S)
+          if not match:
+              raise SystemExit('No se encontro el bloque platformOptions')
+          items = re.findall(r'"([a-z0-9]+)"\s+to\s+"[^"]+"', match.group(1))
+          if len(items) != 23 or len(set(items)) != 23:
+              raise SystemExit(f'Se esperaban 23 plataformas unicas; encontradas: {len(items)}')
+          print('OK: 23 plataformas unicas verificadas')
           PYCODE
 
       - name: Configurar Java 17
@@ -114,3 +113,4 @@ jobs:
           name: M327-PLUS-0.9.61-ITERACION-109
           path: output/*
           if-no-files-found: error
+          retention-days: 14
