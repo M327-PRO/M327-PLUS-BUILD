@@ -1,7 +1,7 @@
 {
   "avisos": [
     {
-      "id": "bienvenidos-2026-12",
+      "id": "bienvenida-2026-12",
       "titulo": "¡Nuevo centro de notificaciones!",
       "mensaje": "Ahora recibirás aquí estrenos, partidos, nuevos episodios y avisos importantes de M327 PLUS.",
       "imagen": "",
@@ -10,6 +10,20 @@
       "importante": false,
       "desde": "2026-12-06",
       "hasta": "2026-12-31"
+    }
+  ],
+  "banners": [
+    {
+      "id": "nfl-patriots-bills-2026-12-06",
+      "imagen": "https://raw.githubusercontent.com/M327-PRO/M327-PLUS-BUILD/main/banners/nfl-patriots-bills.jpg",
+      "titulo": "Partido imperdible",
+      "mensaje": "New England Patriots vs Buffalo Bills · 3:25 PM México",
+      "boton": "Ver en M327 Sports",
+      "enlace": "m327://sports",
+      "segundos": 8,
+      "activo": true,
+      "desde": "2026-12-06",
+      "hasta": "2026-12-06 19:00"
     }
   ]
 }
