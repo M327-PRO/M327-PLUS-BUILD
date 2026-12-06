@@ -113,7 +113,7 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
           test -n "$AAPT"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
-          grep -Fq "package: name='com.m327.plus' versionCode='115' versionName='0.9.67'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -Fq "package: name='com.m327.plus' versionCode='116' versionName='0.9.68'" "$RUNNER_TEMP/apk-badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
           cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.68-ITERACION-116-debug.apk"
           sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.68-ITERACION-116-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
