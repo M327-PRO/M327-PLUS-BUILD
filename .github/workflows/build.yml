@@ -1,4 +1,4 @@
-name: M327 PLUS 0.9.67 - Iteracion 115
+name: M327 PLUS 0.9.67 - Iteracion 115 FIX COMPILACION
 
 on:
   # Nuestro flujo habitual: subir primero el ZIP no compila; sustituir este
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build M327 PLUS 0.9.67 / 115
+    name: Build M327 PLUS 0.9.67 / 115 FIX COMPILACION
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -31,7 +31,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_NAME='M327-PLUS-0.9.67-ITERACION-115-ARRANQUE-EPG-SUSCRIPCION-SPORTS.zip'
+          ZIP_NAME='M327-PLUS-0.9.67-ITERACION-115-FIX-COMPILACION.zip'
           ZIP_PATH="$GITHUB_WORKSPACE/$ZIP_NAME"
           if [[ ! -s "$ZIP_PATH" ]]; then
             echo "ERROR: no se encontro $ZIP_NAME en la raiz del repositorio."
@@ -109,13 +109,13 @@ jobs:
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
           grep -Fq "package: name='com.m327.plus' versionCode='115' versionName='0.9.67'" "$RUNNER_TEMP/apk-badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.67-ITERACION-115-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.67-ITERACION-115-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.67-ITERACION-115-FIX-COMPILACION-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.67-ITERACION-115-FIX-COMPILACION-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
           printf 'M327 PLUS 0.9.67 / Iteracion 115\nPackage: com.m327.plus\nVersionCode: 115\n' > "$GITHUB_WORKSPACE/output/BUILD-INFO.txt"
 
       - name: Publicar APK instalable y comprobantes
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.67-ITERACION-115
+          name: M327-PLUS-0.9.67-ITERACION-115-FIX-COMPILACION
           path: output/*
           if-no-files-found: error
