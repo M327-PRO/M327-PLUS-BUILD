@@ -1,47 +1,68 @@
-name: M327 PLUS 0.9.66 - Iteracion 114 Rendimiento EPG Suscripcion SPORTS INFO
+name: M327 PLUS 0.9.67 - Iteracion 115
 
 on:
-  workflow_dispatch:
+  # Nuestro flujo habitual: subir primero el ZIP no compila; sustituir este
+  # build.yml dispara una sola compilación. También se permite ejecución manual.
   push:
+    branches:
+      - main
     paths:
-      - 'M327-PLUS-0.9.66-ITERACION-114-RENDIMIENTO-EPG-SUSCRIPCION-SPORTS.zip'
       - '.github/workflows/build.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: m327-plus-iter114-${{ github.ref }}
-  cancel-in-progress: false
+  group: m327-plus-iter115-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
+    name: Build M327 PLUS 0.9.67 / 115
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - name: Extraer proyecto de Iteracion 114
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extraer proyecto Iteracion 115
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_NAME='M327-PLUS-0.9.66-ITERACION-114-RENDIMIENTO-EPG-SUSCRIPCION-SPORTS.zip'
-          test -s "$GITHUB_WORKSPACE/$ZIP_NAME"
-          unzip -t "$GITHUB_WORKSPACE/$ZIP_NAME"
-          DEST="$RUNNER_TEMP/m327-plus-iter114"
+          ZIP_NAME='M327-PLUS-0.9.67-ITERACION-115-ARRANQUE-EPG-SUSCRIPCION-SPORTS.zip'
+          ZIP_PATH="$GITHUB_WORKSPACE/$ZIP_NAME"
+          if [[ ! -s "$ZIP_PATH" ]]; then
+            echo "ERROR: no se encontro $ZIP_NAME en la raiz del repositorio."
+            find "$GITHUB_WORKSPACE" -maxdepth 2 -type f -iname '*.zip' -print || true
+            exit 1
+          fi
+          unzip -t "$ZIP_PATH" >/dev/null
+          DEST="$RUNNER_TEMP/m327-plus-iter115"
           mkdir -p "$DEST"
-          unzip -q "$GITHUB_WORKSPACE/$ZIP_NAME" -d "$DEST"
-          SETTINGS_FILE="$(find "$DEST" -type f -name settings.gradle.kts -print -quit)"
-          test -n "$SETTINGS_FILE"
+          unzip -q "$ZIP_PATH" -d "$DEST"
+          SETTINGS_FILE="$(find "$DEST" -type f \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)"
+          if [[ -z "$SETTINGS_FILE" ]]; then
+            echo 'ERROR: ZIP sin settings.gradle(.kts).'
+            exit 1
+          fi
           PROJECT="$(dirname "$SETTINGS_FILE")"
           test -s "$PROJECT/app/build.gradle.kts"
           echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
-      - uses: actions/setup-java@v4
+          echo "Proyecto localizado: $PROJECT"
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v4
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v4
+
       - name: Instalar Android SDK 36
+        shell: bash
         run: |
           set -euo pipefail
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -51,37 +72,50 @@ jobs:
           "$SDKMANAGER" --sdk_root="$SDK" --install 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Configurar Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - name: Validar version y cambios
+
+      - name: Verificar identidad y cambios requeridos
         working-directory: ${{ steps.project.outputs.dir }}
+        shell: bash
         run: |
           set -euo pipefail
-          grep -Fq 'versionCode = 114' app/build.gradle.kts
-          grep -Fq 'versionName = "0.9.66"' app/build.gradle.kts
+          grep -Fq 'applicationId = "com.m327.plus"' app/build.gradle.kts
+          grep -Fq 'versionCode = 115' app/build.gradle.kts
+          grep -Fq 'versionName = "0.9.67"' app/build.gradle.kts
+          grep -Fq 'M327PLUS_ITERATION115_OFFLINE_FIRST_STARTUP_EPG_SUBSCRIPTION_SPORTS_20261206' app/src/main/java/com/m327/plus/MainActivity.kt
+          grep -Fq 'onOpenSubscription = { settings = false; subscriptionOpen = true }' app/src/main/java/com/m327/plus/MainActivity.kt
           grep -Fq 'get_simple_data_table' app/src/main/java/com/m327/plus/data/XtreamApi.kt
-          grep -Fq 'Mi suscripción' app/src/main/java/com/m327/plus/MainActivity.kt
-          grep -Fq 'Programación recibida para este canal' app/src/main/java/com/m327/plus/EpgGuidePage.kt
-          grep -Fq 'SPORTS INFO' app/src/main/java/com/m327/plus/SportsDashboard.kt
+          grep -Fq 'Horizonte recibido' app/src/main/java/com/m327/plus/EpgGuidePage.kt
+          grep -Fq 'sportsPage = "APIS"' app/src/main/java/com/m327/plus/SportsDashboard.kt
+          echo 'Identidad y funciones clave verificadas.'
+
       - name: Compilar APK Debug
         working-directory: ${{ steps.project.outputs.dir }}
-        run: gradle --no-daemon --max-workers=2 --stacktrace clean :app:assembleDebug
-      - name: Verificar APK
+        run: gradle --no-daemon --stacktrace --max-workers=2 clean :app:assembleDebug
+
+      - name: Verificar APK e identidad instalada
         working-directory: ${{ steps.project.outputs.dir }}
+        shell: bash
         run: |
           set -euo pipefail
           APK='app/build/outputs/apk/debug/app-debug.apk'
           test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
           test -n "$AAPT"
-          "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
-          grep -Fq "package: name='com.m327.plus' versionCode='114' versionName='0.9.66'" "$RUNNER_TEMP/badging.txt"
+          "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
+          grep -Fq "package: name='com.m327.plus' versionCode='115' versionName='0.9.67'" "$RUNNER_TEMP/apk-badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.66-ITERACION-114-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.66-ITERACION-114-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
-      - uses: actions/upload-artifact@v4
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.67-ITERACION-115-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.67-ITERACION-115-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          printf 'M327 PLUS 0.9.67 / Iteracion 115\nPackage: com.m327.plus\nVersionCode: 115\n' > "$GITHUB_WORKSPACE/output/BUILD-INFO.txt"
+
+      - name: Publicar APK instalable y comprobantes
+        uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.66-ITERACION-114
+          name: M327-PLUS-0.9.67-ITERACION-115
           path: output/*
           if-no-files-found: error
