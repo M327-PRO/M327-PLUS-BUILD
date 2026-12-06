@@ -1,47 +1,91 @@
-name: M327 PLUS 0.9.75 - Iteracion 123
+name: M327 PLUS - Build APK
+
+# Workflow independiente de la versión: lee versionCode/versionName de
+# app/build.gradle.kts, así que no hay que editarlo en cada iteración.
+#
+# Funciona de dos maneras:
+#   A) El proyecto está suelto en la raíz del repo (settings.gradle.kts en la raíz).
+#   B) Hay ZIPs "M327-PLUS-<versión>-...zip" en la raíz: usa el de versión más alta
+#      (los ZIP viejos con otros nombres, p. ej. M327-PLUS-BUILD-..., se ignoran).
+#
+# AUTO-ACTUALIZACIÓN
+#   Firma: secrets M327_KEYSTORE_BASE64, M327_KEYSTORE_PASSWORD, M327_KEY_ALIAS, M327_KEY_PASSWORD.
+#   Publicar a los clientes (crea un GitHub Release con el APK y update.json):
+#     - Ejecuta el workflow a mano con "publicar" = true, o
+#     - Pon [publicar] en el mensaje del commit. Agrega [obligatoria] para forzarla.
+#   Sin [publicar] solo se compila: nadie recibe la versión.
 
 on:
   push:
     branches: [main]
     paths:
-      - 'M327-PLUS-0.9.75-ITERACION-123-FIX-PROFILE-REFERENCE.zip'
       - '.github/workflows/build.yml'
+      - 'app/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'M327-PLUS-[0-9]*.zip'
   workflow_dispatch:
+    inputs:
+      publicar:
+        description: 'Publicar esta versión a los clientes (auto-actualización)'
+        type: boolean
+        default: false
+      obligatoria:
+        description: 'Marcar como actualización obligatoria'
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: m327-plus-iter123-${{ github.ref }}
+  group: m327-plus-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build M327 PLUS 0.9.75 / 123
+    name: Build M327 PLUS
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extraer proyecto Iteracion 123
+      - name: Localizar proyecto
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_NAME='M327-PLUS-0.9.75-ITERACION-123-FIX-PROFILE-REFERENCE.zip'
-          ZIP_PATH="$GITHUB_WORKSPACE/$ZIP_NAME"
-          test -s "$ZIP_PATH" || { echo "ERROR: falta $ZIP_NAME en la raiz del repositorio"; exit 1; }
-          unzip -t "$ZIP_PATH" >/dev/null
-          DEST="$RUNNER_TEMP/m327-plus-iter123"
-          mkdir -p "$DEST"
-          unzip -q "$ZIP_PATH" -d "$DEST"
-          SETTINGS_FILE="$(find "$DEST" -type f \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)"
-          test -n "$SETTINGS_FILE"
-          PROJECT="$(dirname "$SETTINGS_FILE")"
-          test -s "$PROJECT/app/build.gradle.kts"
+          if [[ -s "$GITHUB_WORKSPACE/settings.gradle.kts" && -s "$GITHUB_WORKSPACE/app/build.gradle.kts" ]]; then
+            PROJECT="$GITHUB_WORKSPACE"
+            echo "Proyecto suelto en la raíz del repositorio."
+          else
+            ZIP_PATH="$(ls -1 "$GITHUB_WORKSPACE"/M327-PLUS-[0-9]*.zip 2>/dev/null | sort -V | tail -1 || true)"
+            if [[ -z "$ZIP_PATH" ]]; then
+              echo "ERROR: no hay settings.gradle.kts en la raíz ni ningún M327-PLUS-<versión>-*.zip."
+              find "$GITHUB_WORKSPACE" -maxdepth 2 -type f -iname '*.zip' -print || true
+              exit 1
+            fi
+            echo "Usando ZIP: $(basename "$ZIP_PATH")"
+            unzip -t "$ZIP_PATH" >/dev/null
+            DEST="$RUNNER_TEMP/m327-plus-src"
+            mkdir -p "$DEST"
+            unzip -q "$ZIP_PATH" -d "$DEST"
+            SETTINGS_FILE="$(find "$DEST" -type f -name settings.gradle.kts -print -quit)"
+            test -n "$SETTINGS_FILE"
+            PROJECT="$(dirname "$SETTINGS_FILE")"
+          fi
+          GRADLE_FILE="$PROJECT/app/build.gradle.kts"
+          test -s "$GRADLE_FILE"
+          VCODE="$(grep -oP 'versionCode\s*=\s*\K[0-9]+' "$GRADLE_FILE" | head -1)"
+          VNAME="$(grep -oP 'versionName\s*=\s*"\K[^"]+' "$GRADLE_FILE" | head -1)"
+          test -n "$VCODE" && test -n "$VNAME"
+          grep -Fq 'applicationId = "com.m327.plus"' "$GRADLE_FILE"
+          ! grep -q 'org.videolan:libvlc' "$GRADLE_FILE"
           echo "dir=$PROJECT" >> "$GITHUB_OUTPUT"
-          echo "Proyecto localizado: $PROJECT"
+          echo "vcode=$VCODE" >> "$GITHUB_OUTPUT"
+          echo "vname=$VNAME" >> "$GITHUB_OUTPUT"
+          echo "Proyecto: $PROJECT · versión $VNAME ($VCODE)"
 
       - name: Configurar Java 17
         uses: actions/setup-java@v4
@@ -64,48 +108,170 @@ jobs:
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
 
+      - name: Preparar llave de firma
+        id: signing
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.M327_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.M327_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.M327_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.M327_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${KEYSTORE_B64:-}" || -z "${KS_PASS:-}" || -z "${KS_ALIAS:-}" ]]; then
+            echo "::warning::Sin secrets M327_KEYSTORE_*: el APK se firma con una llave debug temporal y NO podrá auto-actualizarse."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          KS="$RUNNER_TEMP/m327-release.jks"
+          echo "$KEYSTORE_B64" | base64 -d > "$KS"
+          {
+            echo "M327_KEYSTORE_FILE=$KS"
+            echo "M327_KEYSTORE_PASSWORD=$KS_PASS"
+            echo "M327_KEY_ALIAS=$KS_ALIAS"
+            echo "M327_KEY_PASSWORD=${KEY_PASS:-$KS_PASS}"
+          } >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+          echo "Llave de firma fija configurada."
+
       - name: Configurar Gradle 8.13
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
 
-      - name: Verificar identidad y correccion
-        working-directory: ${{ steps.project.outputs.dir }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          grep -Fq 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -Fq 'versionCode = 123' app/build.gradle.kts
-          grep -Fq 'versionName = "0.9.75"' app/build.gradle.kts
-          grep -Fq 'M327CamerasPage(profileId)' app/src/main/java/com/m327/plus/MainActivity.kt
-          ! grep -Fq 'M327CamerasPage(profile?.id.orEmpty())' app/src/main/java/com/m327/plus/MainActivity.kt
-          grep -Fq 'media3-exoplayer' app/build.gradle.kts
-          ! grep -R -q 'org.videolan:libvlc' app/build.gradle.kts
-          echo 'Identidad y correccion verificadas.'
-
       - name: Compilar APK Debug
+        id: compile
         working-directory: ${{ steps.project.outputs.dir }}
-        run: gradle --no-daemon --stacktrace --max-workers=2 clean :app:assembleDebug
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace --max-workers=2 clean :app:assembleDebug 2>&1 | tee "$RUNNER_TEMP/gradle.log"
 
-      - name: Verificar APK e identidad
+      # Si falla, deja los errores de Kotlin limpios en el resumen del job
+      # (pestaña Summary) y como artefacto, para copiarlos y pegarlos fácil.
+      - name: Resumen de errores de compilación
+        if: failure() && steps.compile.outcome == 'failure'
+        shell: bash
+        run: |
+          LOG="$RUNNER_TEMP/gradle.log"
+          mkdir -p "$GITHUB_WORKSPACE/errors"
+          grep -E '^e: |error:|What went wrong' -A3 "$LOG" | head -300 > "$GITHUB_WORKSPACE/errors/errores-compilacion.txt" || true
+          cp "$LOG" "$GITHUB_WORKSPACE/errors/gradle-completo.log" || true
+          {
+            echo "## ❌ Errores de compilación — ${{ steps.project.outputs.vname }} (${{ steps.project.outputs.vcode }})"
+            echo '```'
+            grep -E '^e: ' "$LOG" | sed "s|${{ steps.project.outputs.dir }}/||" | head -80 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar log de errores
+        if: failure() && steps.compile.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ERRORES-M327-PLUS-${{ steps.project.outputs.vname }}-${{ steps.project.outputs.vcode }}
+          path: errors/*
+
+      - name: Verificar APK e identidad instalada
+        id: apk
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
           set -euo pipefail
+          VCODE='${{ steps.project.outputs.vcode }}'
+          VNAME='${{ steps.project.outputs.vname }}'
           APK='app/build/outputs/apk/debug/app-debug.apk'
           test -s "$APK"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
           test -n "$AAPT"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
-          grep -Fq "package: name='com.m327.plus' versionCode='123' versionName='0.9.75'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -Fq "package: name='com.m327.plus' versionCode='$VCODE' versionName='$VNAME'" "$RUNNER_TEMP/apk-badging.txt"
+          OUT_NAME="M327-PLUS-$VNAME-ITERACION-$VCODE-debug.apk"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.75-ITERACION-123-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.75-ITERACION-123-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
-          printf 'M327 PLUS 0.9.75 / Iteracion 123\nPackage: com.m327.plus\nVersionCode: 123\n' > "$GITHUB_WORKSPACE/output/BUILD-INFO.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/$OUT_NAME"
+          sha256sum "$GITHUB_WORKSPACE/output/$OUT_NAME" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          printf 'M327 PLUS %s / Iteracion %s\nPackage: com.m327.plus\nVersionCode: %s\n' "$VNAME" "$VCODE" "$VCODE" > "$GITHUB_WORKSPACE/output/BUILD-INFO.txt"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -1)"
+          CERT="$("$APKSIGNER" verify --print-certs "$APK" | grep -m1 'SHA-256 digest' | awk '{print $NF}')"
+          echo "apk=$GITHUB_WORKSPACE/output/$OUT_NAME" >> "$GITHUB_OUTPUT"
+          {
+            echo "## ✅ APK lista — $VNAME ($VCODE)"
+            echo "Firma (SHA-256 del certificado): \`$CERT\`"
+            if [[ '${{ steps.signing.outputs.signed }}' != 'true' ]]; then echo "⚠️ Firmada con llave debug temporal: no sirve para auto-actualizar."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Publicar APK y comprobantes
+      - name: Publicar APK instalable y comprobantes
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.75-ITERACION-123
+          name: M327-PLUS-${{ steps.project.outputs.vname }}-ITERACION-${{ steps.project.outputs.vcode }}
           path: output/*
           if-no-files-found: error
+
+      - name: Decidir publicación
+        id: publish
+        shell: bash
+        env:
+          IN_PUBLICAR: ${{ github.event.inputs.publicar }}
+          IN_OBLIGATORIA: ${{ github.event.inputs.obligatoria }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          PUB=false; MAND=false
+          [[ "${IN_PUBLICAR:-}" == "true" || "${COMMIT_MSG:-}" == *"[publicar]"* ]] && PUB=true
+          if [[ "$PUB" == "true" && "$GITHUB_REF" != "refs/heads/main" ]]; then echo "::warning::Solo se publica desde main."; PUB=false; fi
+          [[ "${IN_OBLIGATORIA:-}" == "true" || "${COMMIT_MSG:-}" == *"[obligatoria]"* ]] && MAND=true
+          echo "publish=$PUB" >> "$GITHUB_OUTPUT"
+          echo "mandatory=$MAND" >> "$GITHUB_OUTPUT"
+          echo "Publicar: $PUB · Obligatoria: $MAND"
+
+      - name: Publicar Release para auto-actualización
+        if: steps.publish.outputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VCODE: ${{ steps.project.outputs.vcode }}
+          VNAME: ${{ steps.project.outputs.vname }}
+          PROJECT_DIR: ${{ steps.project.outputs.dir }}
+          APK_PATH: ${{ steps.apk.outputs.apk }}
+          MANDATORY: ${{ steps.publish.outputs.mandatory }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          if [[ '${{ steps.signing.outputs.signed }}' != 'true' ]]; then
+            echo "::error::No se publica: falta la llave de firma fija (secrets M327_KEYSTORE_*). Una APK con llave temporal rompería las actualizaciones."
+            exit 1
+          fi
+          REL="$RUNNER_TEMP/release"; mkdir -p "$REL"
+          ASSET="M327-PLUS-$VNAME-ITERACION-$VCODE.apk"
+          TAG="v$VNAME-$VCODE"
+          export APK_URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$ASSET"
+          cp "$APK_PATH" "$REL/$ASSET"
+          NOTES_FILE="$PROJECT_DIR/CHANGELOG-ITERACION-$VCODE.md"
+          if [[ ! -s "$NOTES_FILE" ]]; then NOTES_FILE="$REL/notes.md"; printf '%s\n' "${COMMIT_MSG:-M327 PLUS $VNAME}" > "$NOTES_FILE"; fi
+          python3 - "$REL/$ASSET" "$NOTES_FILE" "$REL/update.json" <<'PY'
+          import hashlib, json, os, re, sys
+          apk, notes_file, out = sys.argv[1:4]
+          h = hashlib.sha256()
+          with open(apk, 'rb') as f:
+              for chunk in iter(lambda: f.read(1 << 20), b''):
+                  h.update(chunk)
+          notes = open(notes_file, encoding='utf-8').read()
+          notes = re.sub(r'^#+\s*', '', notes, flags=re.M).replace('`', '').strip()[:1800]
+          json.dump({
+              "versionCode": int(os.environ["VCODE"]),
+              "versionName": os.environ["VNAME"],
+              "apkAsset": os.path.basename(apk),
+              "apkUrl": os.environ["APK_URL"],
+              "sha256": h.hexdigest(),
+              "sizeBytes": os.path.getsize(apk),
+              "notes": notes,
+              "mandatory": os.environ["MANDATORY"] == "true",
+          }, open(out, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+          PY
+          cat "$REL/update.json"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$REL/$ASSET" "$REL/update.json" --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --latest --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "$REL/$ASSET" "$REL/update.json" --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "M327 PLUS $VNAME (iteración $VCODE)" --notes-file "$NOTES_FILE" --latest
+          fi
+          echo "## 🚀 Publicada para auto-actualización: $TAG" >> "$GITHUB_STEP_SUMMARY"
