@@ -14,16 +14,16 @@
   ],
   "banners": [
     {
-      "id": "nfl-patriots-bills-2026-12-06",
-      "imagen": "https://raw.githubusercontent.com/M327-PRO/M327-PLUS-BUILD/main/banners/nfl-patriots-bills.jpg",
+      "id": "Bannerligamx",
+      "imagen": "https://i.postimg.cc/52XWXSkr/file-000000007cdc81f58f0212a406c82227.png",
       "titulo": "Partido imperdible",
-      "mensaje": "New England Patriots vs Buffalo Bills · 3:25 PM México",
+      "mensaje": "TODOS LOS PARTIDOS DE LA LIGA MX EN EXCLUSIVA ",
       "boton": "Ver en M327 Sports",
       "enlace": "m327://sports",
       "segundos": 8,
       "activo": true,
       "desde": "2026-12-06",
-      "hasta": "2026-12-06 19:00"
+      "hasta": "2026-12-20 19:00"
     }
   ]
 }
