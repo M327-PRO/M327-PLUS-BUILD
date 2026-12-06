@@ -1,4 +1,4 @@
-name: M327 PLUS 0.9.67 - Iteracion 115 FIX COMPILACION
+name: M327 PLUS 0.9.68 - Iteracion 116
 
 on:
   # Nuestro flujo habitual: subir primero el ZIP no compila; sustituir este
@@ -14,24 +14,24 @@ permissions:
   contents: read
 
 concurrency:
-  group: m327-plus-iter115-${{ github.ref }}
+  group: m327-plus-iter116-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build M327 PLUS 0.9.67 / 115 FIX COMPILACION
+    name: Build M327 PLUS 0.9.68 / 116
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extraer proyecto Iteracion 115
+      - name: Extraer proyecto Iteracion 116
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_NAME='M327-PLUS-0.9.67-ITERACION-115-FIX-COMPILACION.zip'
+          ZIP_NAME='M327-PLUS-0.9.68-ITERACION-116-MEJORAS-HOME-SPORTS.zip'
           ZIP_PATH="$GITHUB_WORKSPACE/$ZIP_NAME"
           if [[ ! -s "$ZIP_PATH" ]]; then
             echo "ERROR: no se encontro $ZIP_NAME en la raiz del repositorio."
@@ -39,7 +39,7 @@ jobs:
             exit 1
           fi
           unzip -t "$ZIP_PATH" >/dev/null
-          DEST="$RUNNER_TEMP/m327-plus-iter115"
+          DEST="$RUNNER_TEMP/m327-plus-iter116"
           mkdir -p "$DEST"
           unzip -q "$ZIP_PATH" -d "$DEST"
           SETTINGS_FILE="$(find "$DEST" -type f \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)"
@@ -84,13 +84,19 @@ jobs:
         run: |
           set -euo pipefail
           grep -Fq 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -Fq 'versionCode = 115' app/build.gradle.kts
-          grep -Fq 'versionName = "0.9.67"' app/build.gradle.kts
-          grep -Fq 'M327PLUS_ITERATION115_OFFLINE_FIRST_STARTUP_EPG_SUBSCRIPTION_SPORTS_20261206' app/src/main/java/com/m327/plus/MainActivity.kt
+          grep -Fq 'versionCode = 116' app/build.gradle.kts
+          grep -Fq 'versionName = "0.9.68"' app/build.gradle.kts
+          grep -Fq 'M327PLUS_ITERATION116_HOME_BANNER_FOLDER_ONLY_SPORTS_INFO_RELOCATION_20261206' app/src/main/java/com/m327/plus/MainActivity.kt
           grep -Fq 'onOpenSubscription = { settings = false; subscriptionOpen = true }' app/src/main/java/com/m327/plus/MainActivity.kt
           grep -Fq 'get_simple_data_table' app/src/main/java/com/m327/plus/data/XtreamApi.kt
           grep -Fq 'Horizonte recibido' app/src/main/java/com/m327/plus/EpgGuidePage.kt
           grep -Fq 'sportsPage = "APIS"' app/src/main/java/com/m327/plus/SportsDashboard.kt
+          grep -Fq 'featuredCandidates' app/src/main/java/com/m327/plus/MainActivity.kt
+          ! grep -Fq '}.shuffled()' app/src/main/java/com/m327/plus/MainActivity.kt
+          grep -Fq 'TRENDING' app/src/main/java/com/m327/plus/MainActivity.kt
+          grep -Fq 'SPORTS INFO' app/src/main/java/com/m327/plus/SportsDashboard.kt
+          grep -Fq 'PaddingValues(horizontal = 5.dp, vertical = 3.dp)' app/src/main/java/com/m327/plus/ShortsIntegration.kt
+          grep -Fq 'M327PLUS_ITERATION116_HOME_BANNER_FOLDER_ONLY_SPORTS_INFO_RELOCATION_20261206' app/src/main/java/com/m327/plus/MainActivity.kt
           echo 'Identidad y funciones clave verificadas.'
 
       - name: Compilar APK Debug
@@ -109,13 +115,13 @@ jobs:
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
           grep -Fq "package: name='com.m327.plus' versionCode='115' versionName='0.9.67'" "$RUNNER_TEMP/apk-badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.67-ITERACION-115-FIX-COMPILACION-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.67-ITERACION-115-FIX-COMPILACION-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
-          printf 'M327 PLUS 0.9.67 / Iteracion 115\nPackage: com.m327.plus\nVersionCode: 115\n' > "$GITHUB_WORKSPACE/output/BUILD-INFO.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.68-ITERACION-116-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.68-ITERACION-116-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          printf 'M327 PLUS 0.9.68 / Iteracion 116\nPackage: com.m327.plus\nVersionCode: 116\n' > "$GITHUB_WORKSPACE/output/BUILD-INFO.txt"
 
       - name: Publicar APK instalable y comprobantes
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.67-ITERACION-115-FIX-COMPILACION
+          name: M327-PLUS-0.9.68-ITERACION-116
           path: output/*
           if-no-files-found: error
