@@ -1,43 +1,39 @@
-name: M327 PLUS 0.9.74 - Iteracion 122
+name: M327 PLUS 0.9.75 - Iteracion 123
 
 on:
   push:
     branches: [main]
     paths:
+      - 'M327-PLUS-0.9.75-ITERACION-123-FIX-PROFILE-REFERENCE.zip'
       - '.github/workflows/build.yml'
-      - 'M327-PLUS-0.9.74-ITERACION-122-CORRECCION-KOTLIN.zip'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: m327-plus-iter122-${{ github.ref }}
+  group: m327-plus-iter123-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build M327 PLUS 0.9.74 / 122
+    name: Build M327 PLUS 0.9.75 / 123
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extraer proyecto Iteracion 122
+      - name: Extraer proyecto Iteracion 123
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_NAME='M327-PLUS-0.9.74-ITERACION-122-CORRECCION-KOTLIN.zip'
+          ZIP_NAME='M327-PLUS-0.9.75-ITERACION-123-FIX-PROFILE-REFERENCE.zip'
           ZIP_PATH="$GITHUB_WORKSPACE/$ZIP_NAME"
-          if [[ ! -s "$ZIP_PATH" ]]; then
-            echo "ERROR: no se encontro $ZIP_NAME en la raiz del repositorio."
-            find "$GITHUB_WORKSPACE" -maxdepth 2 -type f -iname '*.zip' -print || true
-            exit 1
-          fi
+          test -s "$ZIP_PATH" || { echo "ERROR: falta $ZIP_NAME en la raiz del repositorio"; exit 1; }
           unzip -t "$ZIP_PATH" >/dev/null
-          DEST="$RUNNER_TEMP/m327-plus-iter122"
+          DEST="$RUNNER_TEMP/m327-plus-iter123"
           mkdir -p "$DEST"
           unzip -q "$ZIP_PATH" -d "$DEST"
           SETTINGS_FILE="$(find "$DEST" -type f \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)"
@@ -73,23 +69,25 @@ jobs:
         with:
           gradle-version: '8.13'
 
-      - name: Verificar identidad del proyecto
+      - name: Verificar identidad y correccion
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
           set -euo pipefail
           grep -Fq 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -Fq 'versionCode = 122' app/build.gradle.kts
-          grep -Fq 'versionName = "0.9.74"' app/build.gradle.kts
+          grep -Fq 'versionCode = 123' app/build.gradle.kts
+          grep -Fq 'versionName = "0.9.75"' app/build.gradle.kts
+          grep -Fq 'M327CamerasPage(profileId)' app/src/main/java/com/m327/plus/MainActivity.kt
+          ! grep -Fq 'M327CamerasPage(profile?.id.orEmpty())' app/src/main/java/com/m327/plus/MainActivity.kt
           grep -Fq 'media3-exoplayer' app/build.gradle.kts
           ! grep -R -q 'org.videolan:libvlc' app/build.gradle.kts
-          echo 'Identidad verificada.'
+          echo 'Identidad y correccion verificadas.'
 
       - name: Compilar APK Debug
         working-directory: ${{ steps.project.outputs.dir }}
         run: gradle --no-daemon --stacktrace --max-workers=2 clean :app:assembleDebug
 
-      - name: Verificar APK e identidad instalada
+      - name: Verificar APK e identidad
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
@@ -99,15 +97,15 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
           test -n "$AAPT"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
-          grep -Fq "package: name='com.m327.plus' versionCode='122' versionName='0.9.74'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -Fq "package: name='com.m327.plus' versionCode='123' versionName='0.9.75'" "$RUNNER_TEMP/apk-badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.74-ITERACION-122-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.74-ITERACION-122-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
-          printf 'M327 PLUS 0.9.74 / Iteracion 122\nPackage: com.m327.plus\nVersionCode: 122\n' > "$GITHUB_WORKSPACE/output/BUILD-INFO.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.75-ITERACION-123-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.75-ITERACION-123-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          printf 'M327 PLUS 0.9.75 / Iteracion 123\nPackage: com.m327.plus\nVersionCode: 123\n' > "$GITHUB_WORKSPACE/output/BUILD-INFO.txt"
 
-      - name: Publicar APK instalable y comprobantes
+      - name: Publicar APK y comprobantes
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.74-ITERACION-122
+          name: M327-PLUS-0.9.75-ITERACION-123
           path: output/*
           if-no-files-found: error
