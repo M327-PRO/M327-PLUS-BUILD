@@ -1,4 +1,4 @@
-name: M327 PLUS 0.9.70 - Iteracion 118
+name: M327 PLUS 0.9.71 - Iteracion 119
 
 on:
   push:
@@ -11,24 +11,24 @@ permissions:
   contents: read
 
 concurrency:
-  group: m327-plus-iter118-${{ github.ref }}
+  group: m327-plus-iter119-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build M327 PLUS 0.9.70 / 118
+    name: Build M327 PLUS 0.9.71 / 119
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extraer proyecto Iteracion 118
+      - name: Extraer proyecto Iteracion 119
         id: project
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_NAME='M327-PLUS-0.9.70-ITERACION-118-SMART-GAMES-CAMERAS.zip'
+          ZIP_NAME='M327-PLUS-0.9.71-ITERACION-119-LIVE-CONTROLS-MULTIPANTALLA.zip'
           ZIP_PATH="$GITHUB_WORKSPACE/$ZIP_NAME"
           if [[ ! -s "$ZIP_PATH" ]]; then
             echo "ERROR: no se encontro $ZIP_NAME en la raiz del repositorio."
@@ -36,7 +36,7 @@ jobs:
             exit 1
           fi
           unzip -t "$ZIP_PATH" >/dev/null
-          DEST="$RUNNER_TEMP/m327-plus-iter118"
+          DEST="$RUNNER_TEMP/m327-plus-iter119"
           mkdir -p "$DEST"
           unzip -q "$ZIP_PATH" -d "$DEST"
           SETTINGS_FILE="$(find "$DEST" -type f \( -name settings.gradle.kts -o -name settings.gradle \) -print -quit)"
@@ -72,14 +72,14 @@ jobs:
         with:
           gradle-version: '8.13'
 
-      - name: Verificar identidad y cambios de Iteracion 118
+      - name: Verificar identidad y cambios de Iteracion 119
         working-directory: ${{ steps.project.outputs.dir }}
         shell: bash
         run: |
           set -euo pipefail
           grep -Fq 'applicationId = "com.m327.plus"' app/build.gradle.kts
-          grep -Fq 'versionCode = 118' app/build.gradle.kts
-          grep -Fq 'versionName = "0.9.70"' app/build.gradle.kts
+          grep -Fq 'versionCode = 119' app/build.gradle.kts
+          grep -Fq 'versionName = "0.9.71"' app/build.gradle.kts
           grep -Fq 'internal fun SmartRecommendationsPage' app/src/main/java/com/m327/plus/SmartGamesCameras.kt
           grep -Fq 'internal fun M327GamesPage' app/src/main/java/com/m327/plus/SmartGamesCameras.kt
           grep -Fq 'internal fun M327CamerasPage' app/src/main/java/com/m327/plus/SmartGamesCameras.kt
@@ -104,15 +104,15 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt -print | sort -V | tail -1)"
           test -n "$AAPT"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
-          grep -Fq "package: name='com.m327.plus' versionCode='118' versionName='0.9.70'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -Fq "package: name='com.m327.plus' versionCode='119' versionName='0.9.71'" "$RUNNER_TEMP/apk-badging.txt"
           mkdir -p "$GITHUB_WORKSPACE/output"
-          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.70-ITERACION-118-debug.apk"
-          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.70-ITERACION-118-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
-          printf 'M327 PLUS 0.9.70 / Iteracion 118\nPackage: com.m327.plus\nVersionCode: 118\n' > "$GITHUB_WORKSPACE/output/BUILD-INFO.txt"
+          cp "$APK" "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.71-ITERACION-119-debug.apk"
+          sha256sum "$GITHUB_WORKSPACE/output/M327-PLUS-0.9.71-ITERACION-119-debug.apk" > "$GITHUB_WORKSPACE/output/SHA256.txt"
+          printf 'M327 PLUS 0.9.71 / Iteracion 119\nPackage: com.m327.plus\nVersionCode: 119\n' > "$GITHUB_WORKSPACE/output/BUILD-INFO.txt"
 
       - name: Publicar APK instalable y comprobantes
         uses: actions/upload-artifact@v4
         with:
-          name: M327-PLUS-0.9.70-ITERACION-118
+          name: M327-PLUS-0.9.71-ITERACION-119
           path: output/*
           if-no-files-found: error
