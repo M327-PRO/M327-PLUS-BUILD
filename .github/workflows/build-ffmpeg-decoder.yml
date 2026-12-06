@@ -1,0 +1,57 @@
+# M327 PLUS · Compila UNA VEZ la extensión FFmpeg de Media3 (audio AC3/E-AC3, DTS, TrueHD, FLAC, Opus…).
+# Se ejecuta a mano: GitHub → Actions → "Build Media3 FFmpeg decoder" → Run workflow.
+# Resultado: artefacto "media3-ffmpeg-decoder" con lib-decoder-ffmpeg-release.aar.
+# Solo decodificadores de audio con licencia LGPL (no se activa --enable-gpl).
+name: Build Media3 FFmpeg decoder
+
+on:
+  workflow_dispatch:
+    inputs:
+      media3_version:
+        description: "Versión de Media3 (debe coincidir con la app)"
+        default: "1.11.1"
+      ffmpeg_branch:
+        description: "Rama de FFmpeg indicada en el README de decoder_ffmpeg de esa versión"
+        default: "release/6.0"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Descargar Media3 y FFmpeg
+        run: |
+          git clone --depth 1 --branch "${{ inputs.media3_version }}" https://github.com/androidx/media.git media
+          cd media/libraries/decoder_ffmpeg/src/main/jni
+          git clone --depth 1 --branch "${{ inputs.ffmpeg_branch }}" https://git.ffmpeg.org/ffmpeg.git ffmpeg
+          echo "README de esta versión (rama de FFmpeg recomendada):"
+          grep -n "release/" ../../../README.md || true
+
+      - name: Compilar FFmpeg (solo audio)
+        run: |
+          cd media/libraries/decoder_ffmpeg/src/main
+          FFMPEG_MODULE_PATH="$(pwd)"
+          NDK_PATH="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          echo "NDK: $NDK_PATH"
+          ENABLED_DECODERS=(vorbis opus flac alac pcm_mulaw pcm_alaw mp3 amrnb amrwb aac ac3 eac3 dca mlp truehd)
+          cd jni
+          ./build_ffmpeg.sh "${FFMPEG_MODULE_PATH}" "${NDK_PATH}" "linux-x86_64" 23 "${ENABLED_DECODERS[@]}"
+
+      - name: Compilar AAR
+        run: |
+          cd media
+          ./gradlew :lib-decoder-ffmpeg:assembleRelease --no-daemon
+          AAR=$(find . -path "*decoder_ffmpeg*" -name "*release*.aar" | head -1)
+          echo "AAR encontrado: $AAR"
+          mkdir -p ../out && cp "$AAR" ../out/lib-decoder-ffmpeg-release.aar
+          ls -la ../out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: media3-ffmpeg-decoder
+          path: out/lib-decoder-ffmpeg-release.aar
