@@ -1,0 +1,15 @@
+{
+  "avisos": [
+    {
+      "id": "bienvenida-2026-12",
+      "titulo": "¡Nuevo centro de notificaciones!",
+      "mensaje": "Ahora recibirás aquí estrenos, partidos, nuevos episodios y avisos importantes de M327 PLUS.",
+      "imagen": "",
+      "enlace": "",
+      "boton": "",
+      "importante": false,
+      "desde": "2026-12-06",
+      "hasta": "2026-12-31"
+    }
+  ]
+}
