@@ -14,10 +14,10 @@
   ],
   "banners": [
     {
-      "id": "Bannerligamx",
-      "imagen": "https://i.postimg.cc/52XWXSkr/file-000000007cdc81f58f0212a406c82227.png",
-      "titulo": "Liga Mx",
-      "mensaje": "TODOS LOS PARTIDOS DE LA LIGA MX EN EXCLUSIVA",
+      "id": "BannerNFL",
+      "imagen":"https://i.imgur.com/7v0rMb2.png",
+      "titulo": "TODOS LOS JUEGOS",
+      "mensaje": "TODOS LOS JUEGOS DE LA NFL EN EXCLUSIVA",
       "boton": "Ver en M327 Sports",
       "enlace": "m327://sports",
       "segundos": 8,
