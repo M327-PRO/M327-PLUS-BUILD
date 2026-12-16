@@ -1,0 +1,5 @@
+{
+  "cambio_rapido": { "activo": true, "para": ["todos"] },
+  "respaldo":      { "activo": true, "para": ["todos"] },
+  "calidad_auto":  { "activo": true, "para": ["todos"] }
+}
