@@ -14,16 +14,16 @@
   ],
   "banners": [
     {
-      "id": "BannerNFL",
-      "imagen":"https://i.imgur.com/7v0rMb2.png",
+      "id": "BannerNCAA",
+      "imagen":"https://i.imgur.com/9s2XBuY.png",
       "titulo": "TODOS LOS JUEGOS",
-      "mensaje": "TODOS LOS JUEGOS DE LA NFL EN EXCLUSIVA",
+      "mensaje": "TODOS LOS JUEGOS DE LA NCAA EN EXCLUSIVA",
       "boton": "Ver en M327 Sports",
       "enlace": "m327://sports",
       "segundos": 8,
       "activo": true,
       "desde": "2026-12-06",
-      "hasta": "2026-12-20 19:00"
+      "hasta": "2027-01-07 19:00"
     },
     {
       "id": "Bannerestrenosnavidad",
