@@ -26,10 +26,10 @@
       "hasta": "2027-01-07 19:00"
     },
     {
-      "id": "Bannerestrenosnavidad",
-      "imagen": "https://i.postimg.cc/SxPgNJRM/file-00000000ed4881f59292588f60ecc761.png",
-      "titulo": "Estrenos de diciembre",
-      "mensaje": "LAS PELÍCULAS MÁS NUEVAS YA ESTÁN EN M327 PLUS",
+      "id": "Bannernavidad",
+      "imagen": "https://i.imgur.com/V99Ro70.png",
+      "titulo": "Felices fiestas",
+      "mensaje": "Felices Fiestas",
       "boton": "Ver películas",
       "enlace": "m327://movies",
       "segundos": 8,
