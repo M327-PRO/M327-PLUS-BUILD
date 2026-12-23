@@ -15,7 +15,7 @@
   "banners": [
     {
       "id": "BannerNCAA",
-      "imagen":"https://i.imgur.com/9s2XBuY.png",
+      "imagen":"https://i.imgur.com/IL4HqXy.png",
       "titulo": "TODOS LOS JUEGOS",
       "mensaje": "TODOS LOS JUEGOS DE LA NCAA EN EXCLUSIVA",
       "boton": "Ver en M327 Sports",
@@ -23,7 +23,7 @@
       "segundos": 8,
       "activo": true,
       "desde": "2026-12-06",
-      "hasta": "2027-01-07 19:00"
+      "hasta": "2027-01-15 19:00"
     },
     {
       "id": "Bannernavidad",
